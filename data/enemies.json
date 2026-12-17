@@ -1,0 +1,399 @@
+{
+  "_comment": "kind: plant(정화하면 사라짐) | animal(정화하면 구조, animal 에 동물 id) | boss(정화하면 스테이지 클리어). skills 의 w 는 고를 확률 가중치.",
+  "mushroom": {
+    "name": "오염된 버섯",
+    "kind": "plant",
+    "sprite": "mushroom",
+    "stats": {
+      "hp": 28,
+      "mp": 8,
+      "atk": 7,
+      "def": 3,
+      "spd": 3
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 7
+      },
+      {
+        "id": "spore",
+        "w": 3
+      }
+    ],
+    "exp": 7,
+    "stardust": 5,
+    "shards": 0,
+    "drops": [
+      {
+        "item": "potion_s",
+        "chance": 0.3
+      },
+      {
+        "item": "twig",
+        "chance": 0.6
+      }
+    ]
+  },
+  "vine": {
+    "name": "가시덩굴",
+    "kind": "plant",
+    "sprite": "vine",
+    "stats": {
+      "hp": 36,
+      "mp": 9,
+      "atk": 9,
+      "def": 4,
+      "spd": 2
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 6
+      },
+      {
+        "id": "whip",
+        "w": 4
+      }
+    ],
+    "exp": 10,
+    "stardust": 7,
+    "shards": 0,
+    "drops": [
+      {
+        "item": "berry",
+        "chance": 0.25
+      },
+      {
+        "item": "twig",
+        "chance": 0.6
+      },
+      {
+        "item": "petal",
+        "chance": 0.4
+      }
+    ]
+  },
+  "rabbit_c": {
+    "name": "오염된 토끼",
+    "kind": "animal",
+    "animal": "rabbit",
+    "sprite": "rabbit",
+    "stats": {
+      "hp": 34,
+      "mp": 10,
+      "atk": 8,
+      "def": 3,
+      "spd": 10
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 6
+      },
+      {
+        "id": "quick_kick",
+        "w": 4
+      }
+    ],
+    "exp": 12,
+    "stardust": 6,
+    "shards": 1,
+    "drops": [
+      {
+        "item": "petal",
+        "chance": 0.6
+      }
+    ]
+  },
+  "squirrel_c": {
+    "name": "오염된 다람쥐",
+    "kind": "animal",
+    "animal": "squirrel",
+    "sprite": "squirrel",
+    "stats": {
+      "hp": 32,
+      "mp": 10,
+      "atk": 11,
+      "def": 2,
+      "spd": 8
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 5
+      },
+      {
+        "id": "acorn",
+        "w": 5
+      }
+    ],
+    "exp": 13,
+    "stardust": 6,
+    "shards": 1,
+    "drops": [
+      {
+        "item": "twig",
+        "chance": 0.7
+      }
+    ]
+  },
+  "boar_c": {
+    "name": "오염된 멧돼지",
+    "kind": "animal",
+    "animal": "boar",
+    "sprite": "boar",
+    "stats": {
+      "hp": 55,
+      "mp": 10,
+      "atk": 11,
+      "def": 6,
+      "spd": 4
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 5
+      },
+      {
+        "id": "charge",
+        "w": 5
+      }
+    ],
+    "exp": 18,
+    "stardust": 9,
+    "shards": 1,
+    "drops": [
+      {
+        "item": "potion_s",
+        "chance": 0.5
+      },
+      {
+        "item": "pebble",
+        "chance": 0.7
+      }
+    ]
+  },
+  "bear_boss": {
+    "name": "오염된 수호곰",
+    "kind": "boss",
+    "sprite": "bear",
+    "scale": 1.5,
+    "stats": {
+      "hp": 160,
+      "mp": 40,
+      "atk": 14,
+      "def": 7,
+      "spd": 5
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 4
+      },
+      {
+        "id": "big_claw",
+        "w": 4
+      },
+      {
+        "id": "dark_roar",
+        "w": 2
+      }
+    ],
+    "exp": 60,
+    "stardust": 50,
+    "shards": 3,
+    "drops": [
+      {
+        "item": "honey",
+        "chance": 1.0
+      },
+      {
+        "item": "pebble",
+        "chance": 1.0
+      },
+      {
+        "item": "petal",
+        "chance": 1.0
+      }
+    ]
+  },
+  "frost_vine": {
+    "name": "서리 덩굴",
+    "kind": "plant",
+    "sprite": "frost_vine",
+    "stats": {
+      "hp": 62,
+      "mp": 12,
+      "atk": 15,
+      "def": 7,
+      "spd": 4
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 5
+      },
+      {
+        "id": "frost_whip",
+        "w": 5
+      }
+    ],
+    "exp": 18,
+    "stardust": 12,
+    "shards": 0,
+    "drops": [
+      {
+        "item": "twig",
+        "chance": 0.6
+      },
+      {
+        "item": "berry",
+        "chance": 0.3
+      }
+    ]
+  },
+  "snowman_c": {
+    "name": "오염된 눈사람",
+    "kind": "plant",
+    "sprite": "snowman",
+    "stats": {
+      "hp": 55,
+      "mp": 12,
+      "atk": 14,
+      "def": 9,
+      "spd": 3
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 6
+      },
+      {
+        "id": "snowball",
+        "w": 4
+      }
+    ],
+    "exp": 16,
+    "stardust": 11,
+    "shards": 0,
+    "drops": [
+      {
+        "item": "pebble",
+        "chance": 0.6
+      },
+      {
+        "item": "potion_s",
+        "chance": 0.3
+      }
+    ]
+  },
+  "penguin_c": {
+    "name": "오염된 펭귄",
+    "kind": "animal",
+    "animal": "penguin",
+    "sprite": "penguin",
+    "stats": {
+      "hp": 80,
+      "mp": 12,
+      "atk": 15,
+      "def": 10,
+      "spd": 5
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 5
+      },
+      {
+        "id": "belly_slide",
+        "w": 5
+      }
+    ],
+    "exp": 24,
+    "stardust": 14,
+    "shards": 1,
+    "drops": [
+      {
+        "item": "petal",
+        "chance": 0.5
+      }
+    ]
+  },
+  "owl_c": {
+    "name": "오염된 올빼미",
+    "kind": "animal",
+    "animal": "owl",
+    "sprite": "owl",
+    "stats": {
+      "hp": 58,
+      "mp": 14,
+      "atk": 18,
+      "def": 5,
+      "spd": 11
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 5
+      },
+      {
+        "id": "peck",
+        "w": 5
+      }
+    ],
+    "exp": 24,
+    "stardust": 14,
+    "shards": 1,
+    "drops": [
+      {
+        "item": "twig",
+        "chance": 0.6
+      }
+    ]
+  },
+  "wolf_boss": {
+    "name": "오염된 얼음 늑대",
+    "kind": "boss",
+    "sprite": "wolf",
+    "scale": 1.5,
+    "stats": {
+      "hp": 280,
+      "mp": 60,
+      "atk": 22,
+      "def": 11,
+      "spd": 9
+    },
+    "skills": [
+      {
+        "id": "attack",
+        "w": 4
+      },
+      {
+        "id": "bite",
+        "w": 4
+      },
+      {
+        "id": "ice_breath",
+        "w": 2
+      }
+    ],
+    "exp": 120,
+    "stardust": 90,
+    "shards": 4,
+    "drops": [
+      {
+        "item": "honey",
+        "chance": 1.0
+      },
+      {
+        "item": "pebble",
+        "chance": 1.0
+      },
+      {
+        "item": "petal",
+        "chance": 1.0
+      }
+    ]
+  }
+}
