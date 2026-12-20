@@ -109,48 +109,55 @@ export function eyes(p,x,y,z,r,blue=false){
 }
 export const skinColors=['#ffce9f','#df986b','#9b5940','#ffe0bf'];
 export const hairColors=['#663129','#231b2d','#ffc358','#b6423c'];
-export const dressColors=['#eb4251','#1baf92','#8063e8','#ff9929'];
+export const dressColors=['#ae344b','#127975','#524b9e','#dc7034'];
 export function heroine(parent,look){
-  const root=group(parent),body=group(root),suit=group(body),head=group(body,0,1.86,0);
+  const root=group(parent),body=group(root),suit=group(body),head=group(body,0,1.786,0);
+  head.scale.setScalar(.739);
   const [skin,hair,dress]=[skinColors[look[0]],hairColors[look[1]],dressColors[look[2]]];
   const limbs=[],arms=[];
   for(const sign of [-1,1]){
-    const leg=group(root,sign*.18,.62,0);limbs.push(leg);
-    oval(leg,cream,0,-.24,0,.122,.29,.124);
-    tube(leg,'#703022',0,-.416,0,.15,.135,.23);
+    const leg=group(root,sign*.16,.74,0);limbs.push(leg);leg.scale.set(.94,1.18,.94);
+    oval(leg,'#223042',0,-.24,0,.122,.29,.124);
+    tube(leg,'#432b30',0,-.416,0,.15,.135,.23);
     tube(leg,'#b35b31',0,-.342,0,.16,.16,.075);
     oval(leg,'#8d402a',0,-.49,.05,.149,.124,.211);
     oval(leg,'#472437',0,-.563,.06,.15,.052,.205);
     oval(leg,gold,sign*.13,-.416,.07,.039);
     const arm=group(body,sign*.31,1.16,0);arms.push(arm);
-    oval(arm,cream,0,-.12,0,.162,.191,.17);
-    oval(arm,skin,0,-.315,0,.097,.17,.097);
+    oval(arm,'#283347',0,-.156,0,.123,.25,.132);
+    oval(arm,dress,0,-.035,0,.175,.146,.185);
+    tube(arm,gold,0,-.087,0,.168,.171,.026);
+    tube(arm,'#693c30',0,-.303,0,.132,.114,.19);
     tube(arm,gold,0,-.395,0,.125,.123,.087);
     oval(arm,skin,0,-.48,0,.122,.132,.114);
     arm.rotation.z=sign*.24;
   }
   const wand=group(arms[1],.05,-.45,.09);
-  wand.rotation.z=-.59;
+  wand.rotation.z=-.39;
   tube(wand,'#7b3924',0,.02,0,.041,.034,1.36);
   for(const y of [-.61,.494,.59])tube(wand,gold,0,y,0,.067,.058,.069);
-  ring(wand,gold,0,.81,0,.2,.045);
-  gem(wand,'!#97ffdc',0,.82,0,.12,.2);
-  for(const s of [-1,1])oval(wand,'#53c461',s*.132,.56,0,.057,.142,.043,-s*1.02);
-  star(wand,'!#fff1a2',0,1.06,.01,.107);
-  tube(suit,dress,0,1.05,0,.296,.24,.45);
-  tube(suit,cream,0,.6,0,.465,.55,.155,22);
-  tube(suit,dress,0,.757,0,.265,.562,.36,22);
-  tube(suit,gold,0,.61,0,.546,.566,.039,22);
-  tube(suit,'#8a3a28',0,.93,0,.303,.323,.101,18);
+  ring(wand,gold,0,.81,0,.193,.026);
+  gem(wand,gold,0,.83,0,.12,.32);
+  gem(wand,'!#97ffdc',0,.82,.006,.16,.238);
+  for(const s of [-1,1])branch(wand,gold,[0,.49,0],[s*.244,.835,0],.037,.006);
+  tube(suit,'#20293c',0,1.05,0,.296,.24,.45);
+  tube(suit,'#172336',0,.698,0,.31,.437,.29,22);
+  tube(suit,dress,0,.781,0,.273,.459,.311,22);
+  tube(suit,gold,0,.635,0,.456,.461,.023,22);
+  tube(suit,'#63372b',0,.93,0,.302,.323,.128,18);
   for(const s of [-1,1]){
-    oval(suit,cream,s*.131,1.18,.235,.135,.092,.045,s*.38);
-    oval(suit,dress,s*.157,1.17,-.16,.27,.17,.28);
-    oval(suit,dress,s*.12,.94,-.342,.267,.457,.127,s*.27,-.44);
-    oval(suit,'#a55027',s*.377,.838,.095,.129,.16,.15);
+    oval(suit,dress,s*.15,1.21,-.16,.271,.18,.28);
+    oval(suit,dress,s*.137,.875,-.342,.299,.546,.127,s*.236,-.32);
+    oval(suit,'#67382b',s*.34,.88,.075,.117,.122,.137);
+    box(suit,gold,s*.349,.909,.207,.089,.043,.018);
   }
-  star(suit,gold,0,1.13,.306,.11);
-  gem(suit,'!#88ffe4',0,.938,.317,.069,.078);
-  star(suit,gold,0,.81,-.55,.136).rotation.y=Math.PI;
+  box(suit,'#885839',-.046,1.067,.262,.103,.413,.048,0,-.76);
+  tube(suit,dress,0,1.287,0,.313,.407,.151,22);
+  tube(suit,gold,0,1.217,0,.406,.412,.028,22);
+  gem(suit,gold,0,1.208,.406,.095,.133);
+  gem(suit,'!#80edd6',0,1.207,.45,.065,.089);
+  box(suit,gold,0,.931,.325,.176,.12,.033);
+  box(suit,'#56352c',0,.931,.343,.121,.071,.018);
   oval(head,hair,0,.035,-.107,.763,.763,.694);
   oval(head,skin,0,-.074,.055,.663,.605,.604);
   for(const s of [-1,1]){
@@ -171,7 +178,8 @@ export function heroine(parent,look){
   oval(head,hair,-.24,.38,.376,.462,.267,.217,.65);
   oval(head,hair,.295,.374,.375,.392,.289,.205,-.75);
   oval(head,hair,-.077,.418,.45,.224,.345,.173,-.58);
-  eyes(head,.243,-.122,.611,.087,true);smile(head,-.342,.607,1.02);
+  eyes(head,.243,-.122,.611,.073,true);smile(head,-.342,.607,.83);
+  for(const s of [-1,1])branch(head,hair,[s*.159,.032,.642],[s*.34,.064,.566],.018,.012);
   if(look[4]===0){
     oval(head,'#72c639',.51,.51,.446,.078,.184,.064,-.5);
     oval(head,'#259150',.636,.371,.417,.083,.186,.06,-1.22);
@@ -187,7 +195,7 @@ export function heroine(parent,look){
   [suit,head,...limbs,...arms].forEach(pack);
   return {root,body,head,update(t,walk=0,cast=0){
     const step=Math.sin(t*11)*walk;
-    body.position.y=.026*Math.sin(t*2.9)+Math.abs(step)*.078;
+    body.position.y=.115+.026*Math.sin(t*2.9)+Math.abs(step)*.078;
     body.rotation.x=.085*walk;head.rotation.z=.034*Math.sin(t*1.95)+.046*step;
     head.rotation.y=.064*Math.sin(t*1.42)*(1-walk);
     limbs.forEach((leg,i)=>{leg.rotation.x=step*(i?1:-1)*.68;});

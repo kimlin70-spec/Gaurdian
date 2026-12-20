@@ -3,7 +3,7 @@ import {chapters,places,walkable,groves} from './rules.mjs';
 
 export const palettes=[
  // turf, shadow, mid, light, path, water, sky, mist, bloom, stone
- ['#99ce54','#176955','#409b43','#89c735','#ffcf83','#32caca','#5dc9f8','#fff9c3','#ff7064','#94b4a6'],
+ ['#7cac63','#16474b','#2b7862','#75ae51','#dfb97f','#269da8','#5dc9f8','#fff9c3','#ff7064','#94b4a6'],
  ['#e7f7ff','#27648c','#4896a3','#a2d5e6','#abcde4','#5ebded','#72b9ec','#ffe4ed','#85a0fa','#799ab9'],
  ['#80b786','#144764','#2d8386','#7fc76b','#edc887','#347998','#8f91ec','#ffd9ff','#ec77d1','#7996aa'],
  ['#f6aa56','#914257','#dc6431','#ffb72b','#ffe39b','#ff642c','#f59162','#fff7af','#ff4c3c','#926062'],
@@ -240,6 +240,14 @@ function terrain(g,s,p,rd){
     box(g,p[0],0,-.55,0,90,1.1,90);townScene(g,s,rd,p);
   }
   for(const pts of trails(i))for(let j=1;j<pts.length;j++)path(g,p,pts[j-1],pts[j]);
+  for(let j=0;j<154;j++){
+    const a=j*2.39996,x=(17.68+rd()*6)*Math.sign(Math.cos(a)),z=rd()*49-24.5;
+    const top=j%2===0;
+    const px=top?z:x,pz=top?x:z;
+    if(pz>12&&Math.abs(px)<14)continue;
+    if(i===3||i===4)rock(g,p[9],px,.16,pz,3.1,2.166+rd()*5,3.1,j);
+    else pine(g,p,px,pz,4.08+rd()*6.36,i===1);
+  }
   for(let j=0;j<82;j++){
     const side=j%4,r=13.978+rd()*2.6,b=rd()*31-15.5;
     const x=side<2?b:side===2?r:-r,z=side===0?-r:side===1?r:b;
@@ -301,14 +309,22 @@ function vista(g,p,rd,i,title){
     const x=(j-7)*4.57;
     rock(g,j%2?'#73b5b4':'#669caa',x,-2.54,-21-rd()*3,7.331,4.51+rd()*4.942,6.5,j);
     oval(g,p[1],x,-3.02,-15.8-rd()*1.626,6.125,3.41+rd()*2.999,4.17);
-    if(j%2===0)for(let k=0;k<4;k++)oval(g,'!#fff9e6',x+1.24*k,6.331+rd()*1.423,-18,2.218,.554+rd(),1.27);
+    if(!title&&j%2===0)for(let k=0;k<4;k++)oval(g,'!#fff9e6',x+1.24*k,6.331+rd()*1.423,-18,2.218,.554+rd(),1.27);
   }
   box(g,p[5],0,-.656,-9,80,.69,18);
   box(g,p[0],0,-.562,-15.2,70,1,15);
-  if(title||i===4)castle(g,title?-3.68:0,-11.6,title?.817:1.343,i===4);
+  if(title||i===4)castle(g,title?.44:0,-13,title?1.034:1.343,i===4);
+  if(title){
+    oval(g,'!#fff0c2',3.55,5.58,-15.6,1.597,1.597,.37);
+    ring(g,'!#fad2aa',3.55,5.58,-15.6,1.865,.019);
+    for(let i=0;i<98;i++){
+      const y=3.49+rd()*6.878,x=rd()*26-13;
+      gem(g,'!#fff0d1',x,y,-14,.023,.061);
+    }
+  }
   for(let j=0;j<41;j++){
     const x=rd()*39-19.5,z=rd()*-4-7.719;
-    if(title&&Math.abs(x+3.68)<2.45)continue;
+    if(title&&Math.abs(x)<3.9)continue;
     pine(g,p,x,z,1.999+rd()*3.401,i===1);
   }
   for(let j=0;j<90;j++)
@@ -334,7 +350,7 @@ function vista(g,p,rd,i,title){
       branch(g,bark,[x,0,.32],[x+s*.1,3.721,.127],.521,.34);
       branch(g,wood,[x,1.85,.22],[s*2.782,3.481,.24],.276,.102);
       for(let a=0;a<11;a++){
-        const bx=s*(1.38+rd()*3.529),by=3.738+rd()*.825;
+        const bx=s*(3.94+rd()*3.529),by=4.742+rd()*.825;
         oval(g,p[a%3+1],bx,by,.404+rd(),.979,.683,.889);
         for(let k=0;k<4;k++)rock(g,p[k%3+1],bx+rd()-.5,by-.481,.512+rd(),.349,.238,.364);
       }
@@ -347,9 +363,9 @@ function vista(g,p,rd,i,title){
     ring(g,cream,0,.034,0,3.548,.041,Math.PI/2).scale.y*=.554;
   }
   if(title){
-    for(let i=0;i<43;i++){
+    for(let i=0;i<17;i++){
       const x=rd()*8-4,z=rd()*.92+1.87;
-      if(x>-.57&&x<2.864&&z<2.496)continue;
+      if(x>-.81&&x<3.68)continue;
       if(i%6===0)mushroom(g,x,z,.63);
       else if(i%3===0)bush(g,p,x,z,.492,rd);
       else{
@@ -357,11 +373,11 @@ function vista(g,p,rd,i,title){
         for(const s of [-1,1])oval(g,p[2],x+s*r*.537,r*.598,z,r*.421,r*.825,r*.31,-s*.656);
       }
     }
-    for(let j=0;j<12;j++)pine(g,p,rd()*4.3-2.112,-9-rd(),1.842+rd()*2.042);
+    for(let j=0;j<8;j++)pine(g,p,rd()*4.3-6.312,-9-rd(),1.842+rd()*2.042);
   }
   for(let j=0;j<124;j++){
     const x=rd()*12-6,z=rd()*5.147-2.78;
-    if(Math.abs(x)<(title?2.63:3.54)&&z>-1.379&&(title?z<1.938:true))continue;
+    if(Math.abs(x)<(title?3.796:3.54)&&z>-1.379&&(title?z<1.938:true))continue;
     const size=.081+rd()*.188;
     if(j%8===0)mushroom(g,x,z,.325+rd()*.372,i<1?'#f44235':p[8]);
     else if(j%4===0)rock(g,p[9],x,.024,z,size*2.2,size*1.091,size*1.552,j);
@@ -373,7 +389,7 @@ function vista(g,p,rd,i,title){
   }
 }
 export function scenery(scene,s,mode){
-  const stage=['field','battle','care'].includes(mode)?s.stage:0;
+  const stage=['field','battle'].includes(mode)?s.stage:0;
   const p=palettes[Math.max(stage,0)],rd=random(704+stage);
   const g=group(scene);
   if(mode==='field')terrain(g,s,p,rd);

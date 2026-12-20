@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
   fresh,restore,chapters,places,walkable,route,ready,finish,cleared,unlocked,
-  encounter,intent,playTurn,buy,friends
+  SAVE,LEGACY_SAVE,buy,friends
 } from '../forest/rules.mjs';
+import {encounter,intent,playTurn,record,actions,usable,newRun,runBattle,advanceRun,campOptions,prepareNext} from '../forest/combat.mjs';
+import {rescue,blocked,canStep,step,undo,shortest,circuit,spin,flow,wireHint} from '../forest/contracts.mjs';
 
 test('all destinations reachable from spawn and one another, without walking through water',()=>{
   for(let stage=-1;stage<chapters.length;stage++){
@@ -27,45 +29,158 @@ test('all destinations reachable from spawn and one another, without walking thr
     }
   }
 });
-test('gate, one-time rewards, recruiting and all five chapter transitions',()=>{
-  let s=fresh();
-  for(let i=0;i<5;i++){
-    s.stage=i;
-    assert.equal(unlocked(s,i),true);
-    assert.equal(unlocked(s,i+1),false);
-    const sites=places(i);
-    for(const k of [4,1,2,5,0]){
-      assert.equal(ready(s),false);
+
+test('two missions unlock each guardian. Optional rewards can be recovered after victory',()=>{
+  for(const order of [[0,1,2],[1,2,0],[2,0,1]]){
+    let s=fresh();
+    for(let i=0;i<5;i++){
+      const sites=places(i);
+      s.stage=i;
+      assert.ok(unlocked(s,i));
+      assert.equal(unlocked(s,i+1),false);
+      for(const k of [4,5,order[0],order[1]]){
+        assert.equal(ready(s),false);
+        assert.equal(finish(s,sites[3]),0);
+        assert.ok(finish(s,sites[k])>0);
+        assert.equal(finish(s,sites[k]),0);
+      }
+      assert.ok(ready(s));
+      assert.equal(finish(s,sites[3]),28);
       assert.equal(finish(s,sites[3]),0);
-      assert.ok(finish(s,sites[k])>0);
-      assert.equal(finish(s,sites[k]),0);
+      assert.ok(cleared(s));
+      s=restore(JSON.stringify(s));
+      assert.ok(s);
+      assert.ok(finish(s,sites[order[2]])>0);
+      assert.equal(s.companion,'guide');
+      assert.equal(s.progress[i],63);
     }
-    assert.equal(s.companion,chapters[i].wild);
-    assert.equal(ready(s),true);
-    assert.ok(finish(s,sites[3])>0);
-    assert.equal(finish(s,sites[3]),0);
-    assert.ok(cleared(s));
-    assert.equal(s.progress[i],63);
-    s=restore(JSON.stringify(s));
-    assert.ok(s);
+    assert.equal(Object.keys(s.bonds).length,11);
+    assert.equal(s.stars,460);
   }
-  assert.equal(Object.keys(s.bonds).length,11);
-  assert.equal(s.stars,460);
 });
-test('each encounter can be purified without gear or grinding with every helper',()=>{
-  for(let i=0;i<5;i++)for(const boss of [false,true])for(const companion in friends){
-    const s=fresh();s.stage=i;s.companion=companion;s.bonds[companion]=1;
-    const b=encounter(s,boss);
-    assert.equal(playTurn(b,'purify'),null);
-    for(let turns=0;turns<18 && !b.over;turns++){
-      const move=b.mist<=b.limit?'purify':intent(b).type===2?'shield':b.energy>=3?'star':'light';
-      const r=playTurn(b,move);
-      assert.ok(r);
-      if(move==='shield')assert.equal(r.taken,0);
-      assert.ok(b.energy>=0&&b.energy<=4);
+test('old 3D progress migrates in memory without resetting cosmetics, bonds or chapter progress',()=>{
+  const s=fresh();
+  s.look=[2,0,1,2,3];
+  for(const k of [0,1,2,3])finish(s,places(0)[k]);
+  s.stage=1;s.companion='rabbit';s.bonds.rabbit=3;s.greeted=3;
+  const {records,sigil,endings,...old}=s;
+  old.version=1;
+  const raw=JSON.stringify(old);
+  assert.notEqual(SAVE,LEGACY_SAVE);
+  assert.deepEqual(restore(raw),s);
+  assert.equal(JSON.parse(raw).version,1);
+});
+test('malformed or inconsistent saves do not strand the player',()=>{
+  for(const bad of ['','null','[','{"version":1}',...[
+    {stage:4},{companion:'unknown'},{progress:[8,0,0,0,0]},{progress:[1,0,0,0,0]},
+    {records:7},{records:{'0-0':[9,-1,100]}},{sigil:5},{endings:8}
+  ].map(x=>JSON.stringify({...fresh(),...x}))])assert.equal(restore(bad),null);
+  const s=fresh();
+  s.position=[3,0];assert.deepEqual(restore(JSON.stringify(s)),s);
+  s.position=[0,-2];assert.deepEqual(restore(JSON.stringify(s)).position,[0,9]);
+});
+test('all five rescue routes require the kit and obey walls, the clock and the step budget',()=>{
+  for(let i=0;i<5;i++){
+    const m=rescue(i),original=structuredClone(m),path=shortest(m);
+    assert.ok(path.length>=8&&path.length===m.limit-2);
+    assert.ok(!canStep(m,m.cells.indexOf('#')));
+    assert.equal(step(m,-1),false);
+    assert.equal(step(m,m.cells.indexOf('E')),false);
+    assert.deepEqual(m,original);
+    let j=0;
+    for(const k of path){
+      const prior=blocked(m);
+      assert.ok(canStep(m,k));
+      assert.equal(step(m,k),++j===path.length);
+      assert.notEqual(blocked(m),prior);
     }
-    assert.equal(b.over,'win',i+' '+companion);
-    assert.equal(playTurn(b,'purify'),null);
+    assert.ok(m.kit);
+    while(m.steps)undo(m);
+    assert.deepEqual(m,original);
+    for(let j=0;j<m.limit;j++)step(m,m.at);
+    assert.ok(!canStep(m,m.at));assert.deepEqual(shortest(m),[]);
+  }
+});
+test('circuit hints solve every chapter and training variant, including after random rotations',()=>{
+  for(let i=0;i<5;i++)for(let seed=0;seed<12;seed++){
+    const m=circuit(i,seed);
+    assert.equal(flow(m).win,false);
+    assert.equal(spin(m,-1),false);
+    if(seed)for(let j=0;j<9;j++)spin(m,(j*7+seed)%m.cells.length);
+    for(let j=0;j<3*m.cells.length&&!flow(m).win;j++){
+      const k=wireHint(m);assert.ok(Number.isInteger(k));spin(m,k);
+    }
+    assert.ok(flow(m).win);
+  }
+});
+test('mission bonuses and unlocked sigils modify the intended encounter only',()=>{
+  const s=fresh(),base=encounter(s,true);
+  s.progress[0]=7;
+  const boosted=encounter(s,true);
+  assert.equal(boosted.total,Math.round(base.total*.85));
+  assert.equal(boosted.potions,base.potions+1);
+  assert.equal(boosted.balance,base.balance-1);
+  assert.deepEqual(encounter(s),encounter(fresh()));
+  s.sigil=1;
+  assert.ok(encounter(s).hit>base.hit&&encounter(s).max<base.max);
+  s.sigil=2;assert.equal(encounter(s).energy,4);
+  s.sigil=3;assert.equal(encounter(s).sigil,0);
+  s.progress[0]|=48;
+  const b=encounter(s);assert.equal(b.sigil,3);
+  assert.ok(playTurn(b,'break').broken);assert.equal(b.energy,2);
+  s.sigil=4;s.progress[1]=48;s.progress[2]=16;
+  const a=encounter(s,true);
+  a.hp=1;assert.ok(playTurn(a,'light').revive);assert.ok(a.hp>0);
+  a.hp=1;playTurn(a,'light');assert.equal(a.over,'retry');
+});
+test('damage previews do not mutate battle. Break cancels attacks and exposes the next turn',()=>{
+  const b=encounter(fresh()),before=structuredClone(b);
+  const prediction=playTurn({...b},'break');
+  assert.deepEqual(b,before);
+  assert.deepEqual(playTurn(b,'break'),prediction);
+  assert.ok(prediction.broken&&b.exposed);
+  assert.equal(prediction.taken,0);
+  assert.equal(playTurn(b,'light').damage,Math.round(1.85*b.hit));
+  assert.equal(b.exposed,false);
+  const boss=encounter(fresh(),true);
+  playTurn(boss,'light');assert.ok(intent(boss).heavy);
+  const counter=playTurn(boss,'shield');
+  assert.ok(counter.counter&&counter.damage>0);
+  assert.equal(counter.taken,0);
+});
+test('frost drains focus, poison ticks, healing cleanses, mirrors reflect and armor can be stripped',()=>{
+  const s=fresh(),at=stage=>encounter({...s,stage},true);
+  const ice=at(1);playTurn(ice,'light');assert.equal(ice.energy,2);
+  const toxin=at(2);playTurn(toxin,'light');assert.equal(toxin.ticks,3);
+  assert.equal(playTurn(toxin,'shield').taken,5);
+  playTurn(toxin,'heal');assert.equal(toxin.ticks,0);
+  const king=at(4);assert.ok(playTurn(king,'light').reflected>0);
+  const bear=at(0);bear.index=2;playTurn(bear,'shield');assert.ok(bear.armor);
+  assert.equal(playTurn(bear,'break').damage,Math.round(.82*bear.hit));assert.ok(!bear.armor);
+  const dragon=at(3);playTurn(dragon,'light');assert.equal(dragon.ailment,'화상');
+});
+test('every companion skill goes on cooldown for four subsequent turns',()=>{
+  for(const companion in friends){
+    const s=fresh();s.companion=companion;s.bonds[companion]=2;
+    const b=encounter(s,true);
+    assert.ok(playTurn(b,'bond'));
+    for(let i=0;i<4;i++){
+      assert.equal(playTurn(b,'bond'),null);
+      playTurn(b,'shield');
+    }
+    assert.equal(usable(b,'bond'),true);
+  }
+});
+test('a large hit still transitions to the second pattern. Endless blocking fails on tactical difficulty',()=>{
+  for(let i=0;i<5;i++){
+    const s=fresh();s.stage=i;s.wand=s.coat=Math.min(3,i);s.progress[i]=7;
+    const boss=encounter(s,true);
+    boss.hit=1000;
+    assert.ok(playTurn(boss,'light').phaseShift);
+    assert.equal(boss.phase,1);assert.ok(boss.mist>boss.limit);
+    const turtle=encounter(s,true);
+    while(!turtle.over&&turtle.turn<30&&usable(turtle,'shield'))playTurn(turtle,'shield');
+    assert.equal(turtle.over,'retry');
   }
 });
 test('no illegal spells, spending below zero or penalties on defeat',()=>{
@@ -83,10 +198,101 @@ test('no illegal spells, spending below zero or penalties on defeat',()=>{
   assert.equal(buy(s,'wand'),false);
   assert.ok(encounter(s).hit>b.hit);
 });
-test('invalid records cannot strand the player or overwrite a classic save',()=>{
-  for(const bad of ['','null','[','{"version":1}',JSON.stringify({...fresh(),stage:4}),
-    JSON.stringify({...fresh(),companion:'unknown'})])assert.equal(restore(bad),null);
+
+// Bounded search for a legal winning line, replayed against the actual rules below.
+function plan(initial){
+  let layer=[{b:initial,path:[]}];
+  for(let i=0;i<20;i++){
+    const branches=[],seen=new Set();
+    for(const {b,path} of layer){
+      if(b.mist<=b.limit)return [...path,'purify'];
+      for(const action of actions){
+        const child={...b};
+        if(!playTurn(child,action)||child.over)continue;
+        const key=[child.hp,child.energy,child.stability,child.mist,child.exposed,child.cooldown,child.ticks,child.phase,child.index,child.potions,child.revived].join();
+        if(seen.has(key))continue;
+        seen.add(key);
+        const score=child.hp/child.max-3*child.mist/child.total+.14*child.energy+(child.exposed?.52:0)-.03*child.stability-.09*child.ticks;
+        branches.push({b:child,path:[...path,action],score});
+      }
+    }
+    layer=branches.sort((a,b)=>b.score-a.score).slice(0,56);
+  }
+  throw Error('No winning path for '+JSON.stringify(initial));
+}
+
+test('all three mission pairs can win all five bosses on every tier with ordinary gear',()=>{
+  for(let i=0;i<5;i++)for(const mask of [3,5,6])for(const tier of [0,1,2]){
+    const s=fresh();s.stage=i;s.progress[i]=mask;s.wand=s.coat=Math.min(3,i);
+    const b=encounter(s,true,tier);
+    assert.equal(record(s,b),null);
+    for(const move of plan(b)){
+      assert.ok(playTurn(b,move));assert.ok(b.energy>=0&&b.energy<=6);
+    }
+    assert.equal(b.over,'win');assert.equal(b.phase,1);
+    assert.equal(playTurn(b,'purify'),null);
+    assert.ok(record(s,b).best);
+    const copy=structuredClone(s.records);
+    assert.equal(record(s,{...b,turn:b.turn+5}).best,false);
+    assert.deepEqual(s.records,copy);
+  }
+});
+test('story mode supports a gear-free run with the starting companion',()=>{
+  for(let i=0;i<5;i++)for(const boss of [true,false]){
+    const s=fresh();s.stage=i;s.progress[i]=6;
+    const b=encounter(s,boss,0);
+    for(const move of plan(b))assert.ok(playTurn(b,move));
+    assert.equal(b.over,'win');
+  }
+});
+
+test('the gauntlet carries supplies across five wins and never writes story rewards',()=>{
   const s=fresh();
-  s.position=[3,0];assert.deepEqual(restore(JSON.stringify(s)),s);
-  s.position=[0,-2];assert.deepEqual(restore(JSON.stringify(s)).position,[0,9]);
+  assert.equal(newRun(s),null);
+  for(let i=0;i<5;i++){
+    s.stage=i;
+    const sites=places(i);
+    for(const k of [0,1,2,3,4,5])finish(s,sites[k]);
+  }
+  s.wand=s.coat=s.sigil=3;
+  const before=structuredClone(s);
+  const r=newRun(s);
+  assert.equal(r.potions,2);
+  for(let i=0;i<5;i++){
+    const b=runBattle(s,r);
+    assert.equal(b.i,i);
+    assert.equal(b.hp,r.hp);
+    assert.equal(b.potions,r.potions);
+    assert.equal(advanceRun(r,b),false);
+    for(const move of plan(b))assert.ok(playTurn(b,move));
+    assert.equal(advanceRun(r,b),true);
+    assert.equal(advanceRun(r,b),false);
+    assert.equal(r.hp,b.hp);
+    assert.equal(r.potions,b.potions);
+    assert.equal(r.camp,i<4);
+    if(r.camp){
+      assert.equal(campOptions(r).length,3);
+      assert.equal(prepareNext(r,9),false);
+      assert.ok(prepareNext(r,r.hp<50?0:1));
+      assert.equal(prepareNext(r,1),false);
+    }
+  }
+  assert.deepEqual(s,before);
+  assert.equal(r.stage,5);
+  assert.ok(r.points>0);
+  s.bestRun=r.points;
+  assert.deepEqual(restore(JSON.stringify(s)),s);
+});
+test('a camp allows only a single perk and excludes a fatal HP trade',()=>{
+  const r={stage:2,camp:true,potions:0,hp:15,max:100,bonus:0,focus:0};
+  assert.equal(prepareNext(r,4),false);
+  assert.ok(prepareNext(r,0));
+  assert.equal(r.hp,50);
+  r.camp=true;
+  assert.ok(prepareNext(r,4));
+  assert.equal(r.hp,35);
+  assert.equal(r.bonus,4);
+  r.camp=true;r.hp=100;
+  assert.ok(prepareNext(r,3));
+  assert.equal(r.potions,1);
 });

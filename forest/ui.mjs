@@ -23,7 +23,6 @@ const glyphs={
 export const ic=name=>`<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true">${glyphs[name]||''}</svg>`;
 export const button=(action,label,cls='btn',disabled=false)=>`<button class="${cls}" data-do="${action}" ${disabled?'disabled':''}>${label}</button>`;
 export const round=(action,icon,title)=>`<button class="round" data-do="${action}" aria-label="${title}" title="${title}">${ic(icon)}</button>`;
-export const sprout=`<svg class="sprout" viewBox="0 0 90 82" stroke="#154535" stroke-width="5" stroke-linejoin="round"><path fill="#84ce40" d="M40 69Q5 71 3 38Q36 35 40 69Z"/><path fill="#c4e94a" d="M39 71Q30 27 81 19Q84 67 39 71Z"/><path d="M39 75Q42 54 65 37" fill="none" stroke-linecap="round"/></svg>`;
 export const nameOf=(s,chapters)=>s.stage<0?'숲 마을':chapters[s.stage].name;
 export class Sound {
   constructor(settings){this.s=settings;this.beat=0;}
@@ -31,7 +30,7 @@ export class Sound {
     try{
       if(!this.ctx){
         this.ctx=new (window.AudioContext||window.webkitAudioContext)();
-        this.timer=setInterval(()=>this.music(),385);
+        this.timer=setInterval(()=>this.music(),467);
       }
       if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});
     }catch{}
@@ -50,8 +49,8 @@ export class Sound {
   music(){
     if(!this.s.music||!this.s.sound||document.hidden)return;
     const n=this.beat++%32;
-    if(n%4===0){const root=[48,45,41,43,48,45,41,43][n/4];this.notes([root,root+7],.042,1.976,.38);}
-    const mel=[76,79,84,0,83,79,76,0,77,81,79,76,74,0,72,0,76,79,84,88,86,84,81,0,79,77,76,74,72,0,0,0][n];
-    if(mel)this.notes([mel],.033,.95);
+    if(n%4===0){const root=[38,34,41,36,38,34,43,45][n/4];this.notes([root,root+7],.042,1.976,.38);}
+    const mel=[62,0,69,0,65,64,0,62,60,0,65,0,67,0,0,0,62,0,69,72,70,0,69,0,67,0,65,0,64,0,61,0][n];
+    if(mel)this.notes([mel],.027,1.69);
   }
 }

@@ -20,9 +20,8 @@ for(const name of modules){
   imports[name]=uri('text/javascript',source);
 }
 const css=text('forest/game.css')
-  .replace('../vendor/Jua-Regular.ttf',uri('font/ttf',readFileSync('vendor/Jua-Regular.ttf')))
   +'\na[href="classic.html"]{display:none!important}';
-const licenses=['vendor/THREE-LICENSE.txt','vendor/Jua-OFL.txt'].map(text).join('\n');
+const licenses=text('vendor/THREE-LICENSE.txt');
 const html=text('index.html')
   .replace('<link rel="stylesheet" href="forest/game.css">',()=>`<style>${css}</style>`)
   .replace('<script type="module" src="forest/main.mjs"></script>',()=>
@@ -34,4 +33,4 @@ const html=text('index.html')
   });
 </script>
 <pre hidden>${licenses.replaceAll('&','&amp;').replaceAll('<','&lt;')}</pre>`);
-writeFileSync(process.argv[2]||'Forest_Guardian_3D.html',html);
+writeFileSync(process.argv[2]||'Forest_Guardian_3D_R2.html',html);
