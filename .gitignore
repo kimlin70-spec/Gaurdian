@@ -1,0 +1,5 @@
+.DS_Store
+node_modules/
+*.log
+/Forest_Guardian_3D.html
+/Forest_Guardian_3D_R*.html
