@@ -33,4 +33,4 @@ const html=text('index.html')
   });
 </script>
 <pre hidden>${licenses.replaceAll('&','&amp;').replaceAll('<','&lt;')}</pre>`);
-writeFileSync(process.argv[2]||'Forest_Guardian_3D_R2.html',html);
+writeFileSync(process.argv[2]||'Forest_Guardian_3D_R3.html',html);

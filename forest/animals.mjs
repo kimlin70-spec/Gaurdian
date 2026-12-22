@@ -10,7 +10,12 @@ const fur={
 };
 const ink='#392031',gold='#ffb733',pink='#ff948b';
 export function animal(parent,id,shadow=false){
-  const [coat,trim]=fur[id],root=group(parent),body=group(root),trunk=group(body),
+  const tainted={
+    bear:['#543049','#998083'],wolf:['#294168','#a7ccdf'],croc:['#1e4040','#789570'],
+    dragon:['#711f3a','#c5774a'],king:['#2c204b','#9376c2']
+  };
+  const armored=shadow&&Object.hasOwn(tainted,id);
+  const [coat,trim]=armored?tainted[id]:fur[id],root=group(parent),body=group(root),trunk=group(body),
     head=group(body,0,.83,0),tail=group(body,0,.37,-.27),feet=[];
   const is=(...ids)=>ids.includes(id);
   const bird=is('penguin','owl'), long=is('croc','dragon'), king=id==='king';
@@ -79,7 +84,29 @@ export function animal(parent,id,shadow=false){
     for(let i=0;i<5;i++)gem(head,gold,.207*Math.sin(i*1.257),.569,.207*Math.cos(i*1.257),.063,.135);
     gem(head,shadow?'#9025cc':'#31ffc6',0,.499,.251,.067);
   }
-  if(is('guide','rabbit','milkku','bear','wolf','panda','cat')){
+  if(armored){
+    const plate='#202438',edge='#af7752',crystal='!#ff79be';
+    // Broken pieces of the city wall bind each guardian until purification.
+    tube(trunk,plate,0,.423,0,.446,.368,.246,9);
+    tube(trunk,edge,0,.323,0,.392,.381,.031,9);
+    gem(trunk,edge,0,.404,.427,.106,.168);
+    gem(trunk,crystal,0,.406,.48,.059,.092);
+    for(const s of [-1,1]){
+      const shoulder=group(trunk,s*.4,.412,.052);
+      shoulder.rotation.z=-s*.394;
+      tube(shoulder,plate,0,0,0,.104,.201,.237,7);
+      tube(shoulder,edge,0,-.122,0,.209,.22,.034,7);
+      gem(shoulder,'#63436c',s*.082,.152,0,.101,.215);
+      gem(shoulder,crystal,s*.104,.218,.029,.046,.131);
+      const z=king?.511:.44;
+      branch(head,plate,[s*.02,.142,z],[s*.383,.254,z-.137],.079,.105,6);
+      branch(head,edge,[s*.05,.106,z+.055],[s*.426,.212,z-.067],.018,.031,6);
+      gem(head,plate,s*.434,.041,.248,.133,.261).rotation.z=s*.24;
+      gem(head,edge,s*.48,.21,.242,.068,.202).rotation.z=-s*.631;
+    }
+    gem(head,edge,0,.224,.432,.123,.214);
+    gem(head,crystal,0,.223,.495,.074,.131);
+  }else if(is('guide','rabbit','milkku','bear','wolf','panda','cat')){
     const scarf=is('guide','bear')?'#14856e':is('milkku')?'#2d94cf':'#ed5356';
     tube(trunk,scarf,0,.553,0,.409,.342,.158);
     oval(trunk,scarf,-.271,.399,.203,.112,.24,.055,-.58);
@@ -101,7 +128,7 @@ export function animal(parent,id,shadow=false){
   }else{
     eyes(head,.211,.016,bird||is('panda')?.44:.407,.057);
   }
-  if(!long&&!bird&&!king)smile(head,is('frog')?-.106:-.175,is('frog')?.439:.496,.75);
+  if(!long&&!bird&&!king&&!shadow)smile(head,is('frog')?-.106:-.175,is('frog')?.439:.496,.75);
   [trunk,head,tail,...feet].forEach(pack);
   return {root,body,head,update(t,walk=0,cast=0){
     const hop=Math.abs(Math.sin(t*7))*walk;

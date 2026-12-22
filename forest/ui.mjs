@@ -1,4 +1,9 @@
 const glyphs={
+ ruin:'<path d="M3 21h18M5 21V9l7-6 7 6v12M8 21v-9l4-4 4 4v9" stroke="#ffd795"/><path d="m12 12 2 3-2 3-2-3z" fill="#74e1d8"/>',
+ undo:'<path d="M9 4 3 10l6 6M3 10h10c7 0 8 3 8 10"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1"/>',
+ reset:'<path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/>',
+ relic:'<path d="m12 2 7 10-7 10-7-10zM12 7l3 5-3 5-3-5zM2 12h3m14 0h3" stroke="#ffd28b"/>',
  sound:'<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>',
  mute:'<path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M16 10l5 5m0-5-5 5"/>',
  gear:'<path d="M10 2h4l.7 2.6 2 .9 2.4-1.2 2.2 3.6-1.9 1.8.3 2.4 2 1.6-1.6 3.7-2.6-.4-1.8 1.6-.2 2.7H9.3L8.6 19l-2-1.5-2.5.4-1.9-3.7L4 12.4V10L2.1 8l2.6-3.5 2.5 1 2.2-.9z"/><circle cx="12" cy="12" r="3.2"/>',

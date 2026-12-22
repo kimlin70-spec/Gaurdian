@@ -1,8 +1,10 @@
 import * as T from '../vendor/three.module.min.js';
-import {group,heroine,pack,disposeModel,ring,gem,oval,star} from './models.mjs';
+import {group,heroine,relicGlow,pack,disposeModel,ring,gem,oval,star} from './models.mjs';
 import {animal} from './animals.mjs';
-import {scenery,palettes,landmark} from './scenery.mjs';
+import {scenery,palettes,landmark,random} from './scenery.mjs';
 import {places,rescued} from './rules.mjs';
+import {ruins} from './vaults.mjs';
+import {arch,roomColor,VaultScene} from './vault-view.mjs';
 
 function texture(draw,w=128,h=w){
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
@@ -23,6 +25,27 @@ const twilight=texture((ctx,w,h)=>{
     ctx.beginPath();ctx.arc((i*1117)%w,(i*5551)%(h*.48),i%3?.84:1.6,0,Math.PI*2);ctx.fill();
   }
 },1536,1024);
+// A single transparent plane adds broken sunlight and cool shade across both banks.
+const dapple=texture((ctx,w,h)=>{
+  const rd=random(614),range=2*Math.PI;
+  for(let i=0;i<72;i++){
+    const x=rd()*w,y=rd()*h,r=rd()*99+44;
+    const grad=ctx.createRadialGradient(x,y,0,x,y,r);
+    grad.addColorStop(0,i%3?'#082c4656':'#ffffba49');
+    grad.addColorStop(1,i%3?'#0d344500':'#ffffc800');
+    ctx.fillStyle=grad;ctx.fillRect(x-r,y-r,2*r,2*r);
+  }
+  for(let j=0;j<220;j++){
+    const x=rd()*w,y=rd()*h;
+    ctx.fillStyle=j%3?'#1935501a':'#ffffc520';
+    for(let i=0;i<17;i++){
+      const r=rd()*11+1.6;
+      ctx.beginPath();ctx.ellipse(x+rd()*76-38,y+rd()*66-33,r,r*.485,-.56+rd()*.47,0,range);ctx.fill();
+    }
+  }
+  ctx.clearRect(0,h*(.5-3.39/36),w,h*(2.81/36));
+},1024);
+const dappleMat=new T.MeshBasicMaterial({map:dapple,transparent:true,depthWrite:false});
 const shade=texture(ctx=>{
   const g=ctx.createRadialGradient(64,64,2,64,64,64);
   g.addColorStop(0,'rgba(14,33,43,.62)');g.addColorStop(.58,'rgba(20,44,50,.28)');g.addColorStop(1,'rgba(26,44,52,0)');
@@ -85,7 +108,7 @@ export class View {
   }
   replaceHero(look){
     const old=this.hero;
-    this.hero=heroine(this.stage,look);shadow(this.hero.root,1.82);
+    this.hero=heroine(this.stage,look,this.data.relic);shadow(this.hero.root,1.82);
     if(old){
       this.hero.root.position.copy(old.root.position);
       this.hero.root.rotation.copy(old.root.rotation);
@@ -94,12 +117,12 @@ export class View {
   }
   load(mode,s,target=null){
     disposeModel(this.stage);this.stage=group(this.scene);
-    this.mode=mode;this.data=s;this.actors=[];this.nodes=[];this.hero=null;this.pet=null;this.foe=null;
-    this.magic=null;this.mist=null;this.marker=null;this.flash=null;this.walk=0;this.attack=null;this.healAt=null;
-    const field=mode==='field',fight=mode==='battle',room=mode==='room';
-    const i=(field||fight)?Math.max(0,s.stage):0;
+    this.vault=null;this.dial=null;this.portals=[];this.mode=mode;this.data=s;this.actors=[];this.nodes=[];this.hero=null;this.pet=null;this.foe=null;
+    this.magic=null;this.mist=null;this.surge=null;this.marker=null;this.flash=null;this.walk=0;this.attack=null;this.healAt=null;
+    const field=mode==='field',fight=mode==='battle',room=mode==='room',vault=mode==='vault';
+    const i=(field||fight||vault)?Math.max(0,s.stage):0;
     this.scene.background=sky[i];this.scene.fog=new T.Fog(palettes[i][7],field?18:8.9,field?39:34);
-    const title=mode==='title',night=title||fight;
+    const title=mode==='title',night=title||fight||vault;
     this.ambient.color.set(night?'#a8c5ff':i===4?'#dadfff':'#e1f2ff');
     this.ambient.intensity=title?.65:fight?1.17:1.64;
     this.sun.color.set(title?'#ffc6a1':fight?'#ffd3ac':'#ffedbf');
@@ -108,12 +131,24 @@ export class View {
     this.magicLight.intensity=title?2.45:0;
     if(night){this.scene.background=twilight;this.scene.fog.color.set(title?'#31536c':'#856982');}
     if(field)this.scene.fog.color.set(['#91c6c8','#c1dfeb','#99afc1','#eea177','#948bb9'][i]);
-    const span=field?19:7.38;
+    const span=field?19:vault?10:7.38;
     Object.assign(this.sun.shadow.camera,{left:-span,right:span,bottom:-span,top:span,near:.5,far:65});
     this.sun.shadow.camera.updateProjectionMatrix();
-    scenery(this.stage,s,mode);
+    if(!vault)scenery(this.stage,s,mode);
     if(!room)this.replaceHero(s.look);
-    if(field){
+    if(vault){
+      this.scene.background=new T.Color(roomColor(i));
+      this.scene.fog.color.set(roomColor(i));
+      this.ambient.color.set('#d5e4ff');this.ambient.intensity=1.36;
+      this.sun.color.set('#ffe6cc');this.sun.intensity=1.62;
+      this.rim.color.set(ruins[i].color);this.rim.intensity=1.2;
+      this.magicLight.intensity=1.64;
+      this.vault=new VaultScene(this.stage,target,this.hero,this.t);
+    }else if(field){
+      if(s.stage>=0){
+        const light=new T.Mesh(shadowGeo,dappleMat);light.scale.set(36,36,1);
+        light.rotation.x=-Math.PI/2;light.position.y=.028;light.renderOrder=-1;this.stage.add(light);
+      }
       const [x,z]=s.position;this.hero.root.position.set(x,.02,z);
       this.focus.set(x,0,z);
       this.pet=this.addPet(s.companion,x-1.04,z+.535,.917);
@@ -123,6 +158,11 @@ export class View {
         if(s.stage<0){
           y=type==='palace'?3.4:type==='smith'||type==='home'?1.977:2.13;
           if(type==='pet')this.addPet('guide',x,z,1.2,.15);
+        }else if(type==='vault'){
+          o=group(this.stage,x,.03,z);y=2.7;
+          const seal=arch(o,done?'#f8ce69':ruins[i].color);
+          seal.removeFromParent();pack(o);o.add(pack(seal));this.portals.push(seal);
+          shadow(o,2.93);
         }else if(done&&place.id===s.companion){
           o=group(this.stage,x,0,z);star(o,'#ffcf45',0,.57,0,.432);pack(o);shadow(o,1.2);
         }else if(place.id){
@@ -155,24 +195,42 @@ export class View {
       this.hero.root.position.set(-1.933,.033,0);this.hero.root.rotation.y=.944;
       this.pet=this.addPet(s.companion,-3.162,.473,.931,.86);
       this.foe=this.addPet(target.id,2.089,-.219,boss?1.822:1.486,-.887,true);
-      this.mist=corrupt(group(this.foe.root));
+      this.mist=corrupt(group(this.foe.root));this.foeId=target.id;
+      if(boss){
+        const surge=group(this.foe.root,0,.784,-.42);
+        for(const r of [.766,.857])ring(surge,'!#f977a7',0,0,0,r,.009);
+        for(let j=0;j<12;j++){
+          const a=j*Math.PI/6;
+          gem(surge,j%3?'!#ff97b2':'!#ffca81',Math.sin(a)*.823,Math.cos(a)*.823,0,.04,j%3?.083:.201).rotation.z=-a;
+        }
+        this.surge=pack(surge);surge.visible=false;
+      }
     }else if(room){
       this.pet=this.addPet('milkku',0,-.339,.928,Math.PI);
       const curl=group(this.stage,.536,.16,.369);
       for(let k=0;k<7;k++)oval(curl,'#fff5e5',.144*Math.cos(k*.58-1.5),.137*Math.sin(k*.58-1.5),0,.089);
       this.tail=pack(curl);
     }else{
+      if(title){
+        const portal=group(this.stage);
+        this.dial=arch(portal,'#7affdf');
+        this.dial.removeFromParent();pack(portal);portal.add(pack(this.dial));
+        this.titlePortal=portal;
+      }
       this.pet=this.addPet('guide',0,0);
       this.bunny=this.addPet(s.bonds.milkku?'milkku':'rabbit',0,0);
     }
     this.frame(0);
   }
-  burst(x,y,z){
+  burst(x,y,z,relic=0){
     if(this.flash)disposeModel(this.flash);
     this.flash=group(this.stage,x,y,z);
     for(let j=0;j<19;j++){
-      const a=j*2.4;star(this.flash,j%3?'!#fff28d':'!#defffe',Math.cos(a),Math.sin(a),Math.cos(a*4),.052+j%4*.026);
+      const a=j*2.4;
+      if(relic)gem(this.flash,j%3?relicGlow[relic]:'!#fffaeb',Math.cos(a),Math.sin(a),Math.cos(a*4),.029+j%4*.013,.134).rotation.z=a-Math.PI/2;
+      else star(this.flash,j%3?'!#fff28d':'!#defffe',Math.cos(a),Math.sin(a),Math.cos(a*4),.052+j%4*.026);
     }
+    if(relic)for(let i=0;i<2;i++)ring(this.flash,relicGlow[relic],0,0,0,.79+i*.078,.011,i*.258);
     pack(this.flash);this.burstTime=this.t;
   }
   castFx(kind){
@@ -209,7 +267,10 @@ export class View {
     const a=cam.aspect,narrow=a<.99,field=mode==='field',fight=mode==='battle';
     const hero=this.hero?.root;
     let cast=0,retort=0,aimX=0,aimZ=0;
-    if(field){
+    if(this.vault){
+      this.vault.frame(this,t,slow);
+    }else if(field){
+      for(const dial of this.portals)dial.rotation.z=t*.49*slow;
       const pos=hero.position;
       this.focus.lerp(pos,dt?1-Math.exp(-dt*6):1);
       const d=[1.12,1.45,1.76][this.settings.zoom];
@@ -228,8 +289,15 @@ export class View {
       const dash=this.attack?.kind==='light'?1.867:this.attack?.kind==='star'?.58:0;
       hero.position.x=-1.933+(cast*dash-retort*.229)*slow;
       this.foe.root.position.x=2.089+(cast*.231-retort*1.317)*slow;
-      this.mist.rotation.y=t*.81;
-      for(const child of this.mist.children)child.position.y=.067*Math.sin(t*3);
+      if(this.surge){
+        if(this.attack?.phaseShift&&elapsed>.28)this.surge.visible=true;
+        this.surge.rotation.z=t*.284*slow;
+        this.surge.rotation.y=.69;
+      }
+      if(this.mist){
+        this.mist.rotation.y=t*.81;
+        for(const child of this.mist.children)child.position.y=.067*Math.sin(t*3);
+      }
       if(this.magic){
         const kind=this.attack.kind;
         const f=Math.min(1,elapsed/.39),stay=kind==='heal'||kind==='shield';
@@ -237,7 +305,12 @@ export class View {
         this.magic.rotation.z=f*Math.PI*1.925;
         if(f===1&&!this.hitShown){
           this.burst((stay?-1.87:2.07)*(narrow?.67:1),1.233,.446);this.hitShown=true;
-          if(kind==='purify')this.mist.visible=false;
+          if(kind==='purify'){
+            const old=this.foe,{position,scale,rotation}=old.root;
+            this.foe=this.addPet(this.foeId,position.x,position.z,scale.x,rotation.y);
+            this.actors.splice(this.actors.indexOf(old),1);
+            this.surge=null;this.mist=null;disposeModel(old.root);
+          }
         }
         if(elapsed>.716){disposeModel(this.magic);this.magic=null;}
       }
@@ -272,6 +345,11 @@ export class View {
       cam.fov=narrow?40:33;
       const zoom=narrow?Math.max(9.1,4.98/a):create?9.973:11.4;
       const x=narrow?0:Math.min(3.016,a*1.25);
+      if(this.dial){
+        this.titlePortal.position.set(x*1.117,.013,-1.177);
+        this.titlePortal.scale.setScalar(narrow?1.364:1.532);
+        this.dial.rotation.z=t*.174*slow;
+      }
       cam.position.set(.095*Math.sin(t*.34)*slow,create?2.24:2.65,zoom);
       cam.lookAt(0,narrow?(create?-.197:2.51):create?1.4:1.75,0);
       hero.position.set(x,.03,narrow?(create?-.34:.83):.314);

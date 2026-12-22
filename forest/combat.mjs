@@ -17,6 +17,32 @@ export const traits=[
   '불길에 맞으면 2턴 동안 화상을 입는다. 후반에는 강공이 더 자주 온다.',
   '거울은 피해의 45%를 반사한다. 균형을 깨거나 회복할 기회로 삼아라.'
 ];
+export const relics=[
+  ['장착 안 함','유적을 돌파하면 유물을 하나씩 얻습니다.'],
+  ['생명의 잎','최대 체력의 30%를 회복하고 중독과 화상을 해제한다.'],
+  ['서리의 종','이번 적 행동을 봉인한다. 이미 걸린 상태 이상과 잠식 피해는 유지된다.'],
+  ['물안개 렌즈','갑옷을 벗기고 이번 공격에 노출 보너스를 적용한다.'],
+  ['불씨','체력 10을 소모하고 집중을 4 얻는다.'],
+  ['쌍둥이 거울','동료 기술의 대기 시간을 없애고 집중을 2 얻는다.']
+];
+// Relics are a free action before a regular command, at most once per encounter.
+export function canInvoke(b){
+  if(!b.relic||b.spent||b.over||b.mist<=b.limit)return false;
+  return [false,b.hp<b.max||!!b.ticks,true,!b.exposed||b.armor,
+    b.hp>10&&b.energy<6,!!b.cooldown||b.energy<6][b.relic];
+}
+export function invoke(b){
+  if(!canInvoke(b))return false;
+  b.spent=true;
+  switch(b.relic){
+    case 1:b.hp=Math.min(b.max,b.hp+Math.ceil(b.max*.3));b.ticks=0;b.ailment='';break;
+    case 2:b.frozen=true;break;
+    case 3:b.armor=false;b.exposed=true;break;
+    case 4:b.hp-=10;b.energy=Math.min(b.energy+4,6);break;
+    case 5:b.cooldown=0;b.energy=Math.min(b.energy+2,6);break;
+  }
+  return true;
+}
 export const actions=['light','break','star','shield','bond','heal'];
 const names={light:'일격',break:'파쇄',star:'성운참',shield:'방어',heal:'회복약',purify:'정화'};
 const patterns=[['ahwah','hawaah'],['fhaca','hffach'],['pahca','phapch'],['bahca','hbhach'],['mfhac','mhpmbh']];
@@ -29,7 +55,8 @@ export function encounter(s,boss=false,tier=1){
   const max=Math.round((61+i*5+s.coat*8)*(sigil===1?.78:1)*(tier===0?1.25:1));
   const total=Math.round((boss?155+i*70+(i>=2?20:0):64+i*19)*[.66,1,1.32][tier]*(flags&1?.85:1));
   const balance=(boss?4+Number(i>=2):3)+Number(tier===2)-Number(!!(flags&4));
-  return {i,boss,tier,companion:s.companion,bond,power,sigil,max,hp:max,hit:Math.round((11+i*2+s.wand*3)*(sigil===1?1.28:1)),
+  const relic=s.relic&&s.vaultBest[s.relic-1]?s.relic:0;
+  return {i,boss,tier,relic,spent:false,frozen:false,companion:s.companion,bond,power,sigil,max,hp:max,hit:Math.round((11+i*2+s.wand*3)*(sigil===1?1.28:1)),
     mist:total,total,limit:Math.ceil(total*.12),balance,stability:balance,exposed:false,armor:false,
     energy:2+(sigil===2?2:0),potions:1+Number(!!(flags&2))+Number(!tier),cooldown:0,
     turn:0,phase:0,index:0,ailment:'',ticks:0,revived:false,over:'',breaks:0,used:0};
@@ -42,6 +69,7 @@ export function intent(b,offset=0){
   const multiplier=[.52,1,1.25][b.tier];
   // Stalling with counters alone eventually lets the fog close in.
   const fog=b.boss&&b.tier?Math.max(0,b.turn+offset-(b.tier===2?7:9))*(b.tier===2?8:6):0;
+  if(b.frozen&&!offset)return {move:'frozen',name:'빙결 봉인',damage:0,heavy:false,effect:'행동 불가',fog};
   const damage='mwc'.includes(move)?0:Math.round(base*(move==='h'?2:1)*multiplier);
   const name=move==='h'&&b.boss?chapters[b.i].spell:enemyNames[move];
   const effect={m:'45%',f:'집중 −2',w:'피해 반감',p:'중독 3턴',b:'화상 2턴',c:'다음 턴 노출'};
@@ -112,7 +140,7 @@ export function playTurn(b,move){
   if(landed&&enemy.move==='b'){b.ailment='화상';b.ticks=2;}
   const healing=Math.min(heal,b.max-b.hp);
   b.hp=cap(b.hp+healing-taken,b.max);
-  b.turn++;b.index++;
+  b.frozen=false;b.turn++;b.index++;
   if(b.cooldown&&!skill)b.cooldown--;
   let phaseShift=false,revive=false;
   if(!b.phase&&b.boss&&b.mist<=b.total*.5&&b.mist>b.limit){

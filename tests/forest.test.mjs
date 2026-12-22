@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
   fresh,restore,chapters,places,walkable,route,ready,finish,cleared,unlocked,
-  SAVE,LEGACY_SAVE,buy,friends
+  SAVE,LEGACY_SAVE,R2_SAVE,buy,friends
 } from '../forest/rules.mjs';
-import {encounter,intent,playTurn,record,actions,usable,newRun,runBattle,advanceRun,campOptions,prepareNext} from '../forest/combat.mjs';
+import {ruins,makeMap,startVault,solution,landing,backStep,claimVault,threat,vaultStep,vaultHint,neighbour} from '../forest/vaults.mjs';
+import {encounter,intent,playTurn,invoke,canInvoke,record,actions,usable,newRun,runBattle,advanceRun,campOptions,prepareNext} from '../forest/combat.mjs';
 import {rescue,blocked,canStep,step,undo,shortest,circuit,spin,flow,wireHint} from '../forest/contracts.mjs';
 
 test('all destinations reachable from spawn and one another, without walking through water',()=>{
@@ -295,4 +296,105 @@ test('a camp allows only a single perk and excludes a fatal HP trade',()=>{
   r.camp=true;r.hp=100;
   assert.ok(prepareNext(r,3));
   assert.equal(r.potions,1);
+});
+
+test('all optional ruins have five distinct reachable entrances and solvable turn budgets',()=>{
+  for(const [i,r] of ruins.entries()){
+    const n=places(i)[6],s=fresh();s.stage=i;
+    assert.equal(n.type,'vault');
+    assert.equal(finish(s,n),0);assert.equal(ready(s),false);
+    assert.ok(walkable(i,n.x,n.z));
+    const m=makeMap(i),v=startVault(i),moves=solution(m);
+    assert.ok(r.grid.every(row=>row.length===m.w));
+    assert.equal(moves.length,v.goal);
+    assert.equal(v.limit,v.goal+6);
+    assert.ok(m.gems.length>=2);
+    assert.equal(new Set(m.patrols.flat()).has(m.start),false);
+    for(const path of m.patrols){
+      for(let j=0;j<path.length;j++){
+        const a=path[j],b=path[(j+1)%path.length];
+        assert.ok(m.cells[a]&&m.cells[a]!=='#');
+        assert.ok([0,1,2,3].some(d=>neighbour(m,a,d)===b));
+      }
+    }
+    for(const d of moves){
+      assert.equal(v.won,false);
+      const step=landing(m,v,d);
+      assert.ok(!threat(m,v.t).has(step.at));
+      assert.ok(vaultStep(v,d));
+    }
+    assert.ok(v.won);
+    assert.equal(v.mask,m.full);
+    assert.equal(v.at,m.end);
+    assert.equal(vaultStep(v,4),false);
+    assert.equal(backStep(v),false);
+  }
+});
+test('ice, moving columns, alternating pools, portal pairs and guard positions affect actual moves',()=>{
+  const start=startVault(0);
+  assert.equal(vaultStep(start,1),false);assert.equal(start.t,0);
+  for(const bad of [5,31,-1,null,'0'])assert.equal(vaultStep(start,bad),false);
+  assert.equal(landing(start.m,{at:10,t:0,mask:0},4),null);
+  const ice=makeMap(1);assert.equal(landing(ice,{at:3,t:0,mask:0},1).at,6);
+  const pools=makeMap(2);
+  assert.ok(threat(pools,0).has(16));assert.ok(!threat(pools,1).has(16));
+  const forge=makeMap(3);
+  assert.ok(threat(forge,0).has(1));assert.ok(threat(forge,1).has(2));
+  const mirrors=makeMap(4);
+  assert.equal(landing(mirrors,{at:28,t:0,mask:0},3).at,35);
+  assert.equal(landing(mirrors,{at:35,t:0,mask:0},4).at,35);
+});
+test('hints, undo and retries cannot duplicate gold or first-time rewards',()=>{
+  const s=fresh(),v=startVault(0);
+  assert.equal(claimVault(s,v),null);
+  const moves=solution(v.m);
+  assert.equal(vaultHint(v),moves[0]);
+  assert.ok(vaultStep(v,moves[0]));assert.ok(backStep(v));
+  assert.equal(v.at,v.m.start);assert.equal(v.t,0);assert.ok(v.hinted);
+  for(const d of moves)vaultStep(v,d);
+  assert.equal(claimVault(s,v).prize,15);assert.equal(s.crowns,0);assert.equal(s.relic,1);
+  assert.equal(claimVault(s,v),null);
+  for(let j=0;j<2;j++){
+    const retry=startVault(0);
+    for(const d of moves)vaultStep(retry,d);
+    assert.equal(claimVault(s,retry).prize,j===0?10:0);
+  }
+  assert.equal(s.crowns,1);assert.equal(s.stars,25);assert.equal(s.progress[0],0);
+  const late=startVault(0);
+  for(let j=0;j<late.limit;j++)assert.ok(vaultStep(late,4));
+  assert.equal(vaultHint(late),-1);assert.equal(vaultStep(late,0),false);
+  assert.ok(backStep(late));
+});
+test('R2 import keeps the campaign and records, R3 rejects inaccessible or invalid relics',()=>{
+  const s=fresh();s.bestRun=6500;s.records={'0-1':[1300,6,98]};
+  const {vaultBest,crowns,relic,...older}=s;
+  older.version=2;
+  const raw=JSON.stringify(older);
+  assert.equal(new Set([SAVE,R2_SAVE,LEGACY_SAVE]).size,3);
+  assert.deepEqual(restore(raw),s);assert.equal(JSON.parse(raw).version,2);
+  for(const invalid of [{companion:['guide']},{relic:1},{vaultBest:[0,0,0,0,18]},{vaultBest:[1]},{crowns:32},{crowns:1}]){
+    assert.equal(restore(JSON.stringify({...s,...invalid})),null);
+  }
+  s.vaultBest[0]=21;s.relic=1;s.crowns=1;
+  assert.deepEqual(restore(JSON.stringify(s)),s);
+  assert.deepEqual(restore(JSON.stringify({...s,extra:'ignored'})),s);
+});
+test('relic powers preserve the action for this turn, can be used once, and respect conditions',()=>{
+  const s=fresh();s.relic=1;assert.equal(encounter(s).relic,0);
+  const battle=relic=>encounter({...s,vaultBest:[21,16,28,38,29],relic},true);
+  const leaf=battle(1);
+  assert.equal(invoke(leaf),false);
+  leaf.hp=1;leaf.ticks=3;leaf.ailment='화상';assert.ok(invoke(leaf));
+  assert.equal(leaf.hp,1+Math.ceil(leaf.max*.3));assert.equal(leaf.ticks,0);
+  assert.equal(leaf.turn,0);assert.equal(canInvoke(leaf),false);
+  const bell=battle(2);bell.index=1;assert.ok(intent(bell).heavy);
+  assert.ok(invoke(bell));assert.equal(intent(bell).damage,0);
+  assert.equal(playTurn(bell,'light').taken,0);assert.equal(bell.frozen,false);
+  assert.equal(intent(bell).move,'w');assert.equal(invoke(bell),false);
+  const lens=battle(3);lens.armor=true;invoke(lens);
+  assert.equal(playTurn(lens,'light').damage,Math.round(1.85*lens.hit));
+  const fire=battle(4);fire.hp=10;assert.equal(invoke(fire),false);
+  fire.hp=11;assert.ok(invoke(fire));assert.equal(fire.hp,1);assert.equal(fire.energy,6);
+  const mirror=battle(5);playTurn(mirror,'bond');assert.equal(usable(mirror,'bond'),false);
+  assert.ok(invoke(mirror));assert.ok(usable(mirror,'bond'));assert.equal(mirror.turn,1);
 });

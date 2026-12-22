@@ -110,36 +110,88 @@ export function eyes(p,x,y,z,r,blue=false){
 export const skinColors=['#ffce9f','#df986b','#9b5940','#ffe0bf'];
 export const hairColors=['#663129','#231b2d','#ffc358','#b6423c'];
 export const dressColors=['#ae344b','#127975','#524b9e','#dc7034'];
-export function heroine(parent,look){
-  const root=group(parent),body=group(root),suit=group(body),head=group(body,0,1.786,0);
-  head.scale.setScalar(.739);
+// Sew folded panels with a split hem. The shoulder line stays fixed when the cape sways.
+const cloth=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+function mantle(body,dress,trim){
+  const root=group(body,0,1.222,-.25),p=[],c=[];
+  const point=(i,f)=>{
+    const x=(i-5)/5;
+    const length=.934+.194*Math.abs(x)-.135*Math.pow(1-Math.abs(x),9);
+    return [x*(.298+.232*f),-f*length,-.061-f*.391+.135*x*x+(i%2?.03:-.027)*f];
+  };
+  const triangle=(a,b,d,tint)=>{
+    p.push(...a,...b,...d);
+    const co=new T.Color(tint);
+    for(let k=0;k<3;k++)c.push(co.r,co.g,co.b);
+  };
+  const rows=[0,.09,.86,.89,.972,1];
+  for(let i=0;i<10;i++)for(let j=0;j<rows.length-1;j++){
+    const [a,b]=[rows[j],rows[j+1]];
+    const color=j===2||j===4?trim:i===0||i===9||j===0||j===3?'#1e2938':dress;
+    triangle(point(i,a),point(i+1,a),point(i,b),color);
+    triangle(point(i+1,a),point(i+1,b),point(i,b),color);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,cloth);mesh.castShadow=mesh.receiveShadow=mesh.userData.packed=true;root.add(mesh);
+  return root;
+}
+
+export const relicGlow=['!#a4fff0','!#93ffae','!#88edff','!#e2adff','!#ff974c','!#fff0ae'];
+function staff(arm,relic,trim){
+  const wand=group(arm,.05,-.45,.09),light=relicGlow[relic];
+  wand.rotation.z=-.368;
+  tube(wand,'#35262a',0,.041,0,.036,.026,1.492,9);
+  for(const y of [-.656,-.135,.087,.567,.636])tube(wand,trim,0,y,0,.049,.054,.05,8);
+  gem(wand,trim,0,-.732,0,.052,.109);
+  for(const s of [-1,1]){
+    branch(wand,trim,[0,.523,0],[s*.17,.79,0],.044,.029);
+    branch(wand,trim,[s*.17,.79,0],[s*.215,1.036,0],.03,.002);
+    if(relic===1)oval(wand,light,s*.125,.969,0,.039,.116,.022,-s*.503);
+    if(relic===2)for(let i=0;i<3;i++){
+      const a=i*Math.PI/3;
+      branch(wand,light,[0,.873,0],[s*.19*Math.cos(a),.873+s*.19*Math.sin(a),0],.02,.008,6);
+    }
+    if(relic===4)gem(wand,light,s*.098,.88,0,.042,.152).rotation.z=s*.19;
+    if(relic===5)ring(wand,light,s*.077,.877,0,.131,.013);
+  }
+  if(relic===0||relic===3)ring(wand,trim,0,.897,0,.174,.014);
+  if(relic===3){
+    ring(wand,light,0,.897,0,.124,.017);
+    ring(wand,trim,0,.897,0,.223,.012,1.11);
+  }
+  gem(wand,light,0,.891,0,relic===3?.067:.094,relic===2?.12:relic===4?.249:.175);
+}
+export function heroine(parent,look,relic=0){
+  const root=group(parent),body=group(root),suit=group(body),head=group(body,0,1.689,0);
+  head.scale.set(.508,.542,.526);
   const [skin,hair,dress]=[skinColors[look[0]],hairColors[look[1]],dressColors[look[2]]];
-  const limbs=[],arms=[];
+  const limbs=[],arms=[],gold='#e3b461',cape=mantle(body,dress,gold);
+  tube(suit,skin,0,1.35,0,.136,.143,.183);
+  tube(suit,dress,0,1.337,0,.283,.314,.135,18);
+  tube(suit,'#1c293a',0,1.321,0,.307,.309,.039,18);
   for(const sign of [-1,1]){
-    const leg=group(root,sign*.16,.74,0);limbs.push(leg);leg.scale.set(.94,1.18,.94);
+    const leg=group(root,sign*.144,.883,0);limbs.push(leg);leg.scale.set(.846,1.402,.868);
     oval(leg,'#223042',0,-.24,0,.122,.29,.124);
     tube(leg,'#432b30',0,-.416,0,.15,.135,.23);
     tube(leg,'#b35b31',0,-.342,0,.16,.16,.075);
     oval(leg,'#8d402a',0,-.49,.05,.149,.124,.211);
     oval(leg,'#472437',0,-.563,.06,.15,.052,.205);
     oval(leg,gold,sign*.13,-.416,.07,.039);
-    const arm=group(body,sign*.31,1.16,0);arms.push(arm);
+    const arm=group(body,sign*.321,1.166,0);arms.push(arm);arm.scale.set(.932,1.116,.933);
     oval(arm,'#283347',0,-.156,0,.123,.25,.132);
-    oval(arm,dress,0,-.035,0,.175,.146,.185);
-    tube(arm,gold,0,-.087,0,.168,.171,.026);
+    tube(arm,'#253749',0,-.047,0,.12,.177,.162,8);
+    tube(arm,gold,0,-.126,0,.177,.178,.022,8);
+    tube(arm,dress,0,.022,0,.104,.201,.097,8);
+    tube(arm,gold,0,-.032,0,.208,.201,.019,8);
+    gem(arm,relicGlow[relic],0,-.052,.181,.026,.051);
     tube(arm,'#693c30',0,-.303,0,.132,.114,.19);
     tube(arm,gold,0,-.395,0,.125,.123,.087);
     oval(arm,skin,0,-.48,0,.122,.132,.114);
     arm.rotation.z=sign*.24;
   }
-  const wand=group(arms[1],.05,-.45,.09);
-  wand.rotation.z=-.39;
-  tube(wand,'#7b3924',0,.02,0,.041,.034,1.36);
-  for(const y of [-.61,.494,.59])tube(wand,gold,0,y,0,.067,.058,.069);
-  ring(wand,gold,0,.81,0,.193,.026);
-  gem(wand,gold,0,.83,0,.12,.32);
-  gem(wand,'!#97ffdc',0,.82,.006,.16,.238);
-  for(const s of [-1,1])branch(wand,gold,[0,.49,0],[s*.244,.835,0],.037,.006);
+  staff(arms[1],relic,gold);
   tube(suit,'#20293c',0,1.05,0,.296,.24,.45);
   tube(suit,'#172336',0,.698,0,.31,.437,.29,22);
   tube(suit,dress,0,.781,0,.273,.459,.311,22);
@@ -147,7 +199,7 @@ export function heroine(parent,look){
   tube(suit,'#63372b',0,.93,0,.302,.323,.128,18);
   for(const s of [-1,1]){
     oval(suit,dress,s*.15,1.21,-.16,.271,.18,.28);
-    oval(suit,dress,s*.137,.875,-.342,.299,.546,.127,s*.236,-.32);
+    branch(suit,gold,[s*.285,1.21,.201],[s*.072,1.093,.294],.021,.013);
     oval(suit,'#67382b',s*.34,.88,.075,.117,.122,.137);
     box(suit,gold,s*.349,.909,.207,.089,.043,.018);
   }
@@ -155,7 +207,7 @@ export function heroine(parent,look){
   tube(suit,dress,0,1.287,0,.313,.407,.151,22);
   tube(suit,gold,0,1.217,0,.406,.412,.028,22);
   gem(suit,gold,0,1.208,.406,.095,.133);
-  gem(suit,'!#80edd6',0,1.207,.45,.065,.089);
+  gem(suit,relicGlow[relic],0,1.207,.45,.065,.089);
   box(suit,gold,0,.931,.325,.176,.12,.033);
   box(suit,'#56352c',0,.931,.343,.121,.071,.018);
   oval(head,hair,0,.035,-.107,.763,.763,.694);
@@ -178,7 +230,8 @@ export function heroine(parent,look){
   oval(head,hair,-.24,.38,.376,.462,.267,.217,.65);
   oval(head,hair,.295,.374,.375,.392,.289,.205,-.75);
   oval(head,hair,-.077,.418,.45,.224,.345,.173,-.58);
-  eyes(head,.243,-.122,.611,.073,true);smile(head,-.342,.607,.83);
+  eyes(head,.231,-.09,.62,.064,true);
+  for(const s of [-1,1])branch(head,'#844646',[0,-.359,.593],[s*.081,-.35,.582],.012,.007);
   for(const s of [-1,1])branch(head,hair,[s*.159,.032,.642],[s*.34,.064,.566],.018,.012);
   if(look[4]===0){
     oval(head,'#72c639',.51,.51,.446,.078,.184,.064,-.5);
@@ -195,7 +248,9 @@ export function heroine(parent,look){
   [suit,head,...limbs,...arms].forEach(pack);
   return {root,body,head,update(t,walk=0,cast=0){
     const step=Math.sin(t*11)*walk;
-    body.position.y=.115+.026*Math.sin(t*2.9)+Math.abs(step)*.078;
+    body.position.y=.241+.018*Math.sin(t*2.9)+Math.abs(step)*.064;
+    cape.rotation.x=.048+walk*.271+Math.sin(t*3.925)*(.036+walk*.08)+cast*.147;
+    cape.rotation.z=.044*Math.sin(t*2.161)+step*.061;
     body.rotation.x=.085*walk;head.rotation.z=.034*Math.sin(t*1.95)+.046*step;
     head.rotation.y=.064*Math.sin(t*1.42)*(1-walk);
     limbs.forEach((leg,i)=>{leg.rotation.x=step*(i?1:-1)*.68;});

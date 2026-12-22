@@ -1,6 +1,8 @@
-/** Adventure state, map geometry and progression and pathfinding. */
+/** Adventure state, map geometry, progression and pathfinding. */
+import {ruins} from './vaults.mjs';
 export const LEGACY_SAVE='forest_guardian_3d_v1';
-export const SAVE='forest_guardian_3d_v2';
+export const R2_SAVE='forest_guardian_3d_v2';
+export const SAVE='forest_guardian_3d_v3';
 export const taskCount=mask=>Number(!!(mask&1))+Number(!!(mask&2))+Number(!!(mask&4));
 export const friends = {
   guide:['반디','light'], rabbit:['토끼','heal'], deer:['사슴','guard'],
@@ -38,7 +40,7 @@ export const chapters = [
    clue:'이제 빛을 어디로 보낼지 선택해.', bridge:0, points:[[-6,4],[7,-6],[-7,-6],[0,-11],[8,3],[-10,-10]]}
 ];
 export function fresh() {
-  return {version:2, sigil:0, records:{}, bestRun:0, endings:0, stage:0, position:[0,9], progress:chapters.map(()=>0), stars:0, wand:0,
+  return {version:3, vaultBest:chapters.map(()=>0), crowns:0, relic:0, sigil:0, records:{}, bestRun:0, endings:0, stage:0, position:[0,9], progress:chapters.map(()=>0), stars:0, wand:0,
     coat:0, look:[0,1,1,1,3], companion:'guide', bonds:{guide:1}, garden:0, greeted:0, intro:false};
 }
 export const cleared = (s,i=s.stage)=>i>=0 && !!(s.progress[i]&8);
@@ -47,9 +49,9 @@ export function restore(raw) {
   try {
     const s=JSON.parse(raw);
     const ints=(a,n,max)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=max);
-    if(![1,2].includes(s?.version) || !ints(s.progress,5,63) || !ints(s.look,5,3) ||
+    if(![1,2,3].includes(s?.version) || !ints(s.progress,5,63) || !ints(s.look,5,3) ||
        !ints([s.wand,s.coat,s.garden],3,3) || !ints([s.stars,s.greeted],2,100000) ||
-       !Number.isInteger(s.stage) || !unlocked(s,s.stage) || !Object.hasOwn(friends,s.companion) ||
+       !Number.isInteger(s.stage) || !unlocked(s,s.stage) || typeof s.companion!=='string' || !Object.hasOwn(friends,s.companion) ||
        !s.bonds?.guide || !s.bonds[s.companion] ||
        !Object.entries(s.bonds).every(([id,v])=>Object.hasOwn(friends,id)&&ints([v],1,5)&&v>0)) return null;
     for(let i=0;i<s.progress.length;i++){
@@ -58,12 +60,16 @@ export function restore(raw) {
       if(((flags&1)&&!s.bonds[chapters[i].wild]) || ((flags&2)&&!s.bonds[chapters[i].hurt]))return null;
     }
     if(s.version===1)Object.assign(s,{version:2,sigil:0,records:{},endings:0});
+    if(s.version===2)Object.assign(s,{version:3,vaultBest:chapters.map(()=>0),crowns:0,relic:0});
+    if(!ints(s.vaultBest,5,100)||!ints([s.crowns],1,31)||!ints([s.relic],1,5)||
+       (s.relic&&!s.vaultBest[s.relic-1])||s.vaultBest.some((turns,i)=>(turns&&!unlocked(s,i))||(!turns&&(s.crowns&(1<<i)))))return null;
     s.bestRun??=0;
     if(!ints([s.bestRun],1,99999)||!ints([s.sigil],1,4)||!ints([s.endings],1,7)||!s.records||typeof s.records!=='object'||Array.isArray(s.records)||
       !Object.entries(s.records).every(([k,v])=>/^[0-4]-[012]$/.test(k)&&ints(v,3,99999)))return null;
     if(!Array.isArray(s.position)||s.position.length!==2||!s.position.every(Number.isFinite)||
        !walkable(s.stage,...s.position)) s.position=[0,9];
-    return s;
+    s.intro=!!s.intro;
+    return Object.fromEntries(Object.keys(fresh()).map(k=>[k,s[k]]));
   } catch { return null; }
 }
 export function places(stage) {
@@ -73,11 +79,12 @@ export function places(stage) {
     {type:'pet',name:'친구 쉼터',x:7,z:-6},{type:'garden',name:'꽃 정원',x:-7,z:-6}
   ];
   const c=chapters[stage];
+  const [vx,vz]=ruins[stage].entry;
   return c.points.map(([x,z],i)=>({x,z,i,type:['wild','hurt','rune','boss','chest','chest'][i],
-    id:[c.wild,c.hurt,null,c.boss][i],name:[friends[c.wild][0],friends[c.hurt][0],'기억의 제단',c.title,'유물함','유물함'][i]}));
+    id:[c.wild,c.hurt,null,c.boss][i],name:[friends[c.wild][0],friends[c.hurt][0],'기억의 제단',c.title,'유물함','유물함'][i]})).concat({x:vx,z:vz,i:6,type:'vault',name:'유적'});
 }
 export const ready=(s)=> taskCount(s.progress[s.stage])>=2;
-export const rescued=(s,p)=>s.stage>=0 && !!(s.progress[s.stage]&(1<<p.i));
+export const rescued=(s,p)=>s.stage>=0 && (p.type==='vault'?!!s.vaultBest[s.stage]:!!(s.progress[s.stage]&(1<<p.i)));
 export function finish(s,place) {
   if(s.stage<0||!Number.isInteger(place.i)||place.i<0||place.i>=6||rescued(s,place)||(place.i===3&&!ready(s)))return 0;
   s.progress[s.stage]|=1<<place.i;
