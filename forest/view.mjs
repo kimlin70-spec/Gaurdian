@@ -1,5 +1,6 @@
 import * as T from '../vendor/three.module.min.js';
 import {group,heroine,relicGlow,pack,disposeModel,ring,gem,oval,star} from './models.mjs';
+import {BondStage} from './bond-view.mjs';
 import {animal} from './animals.mjs';
 import {scenery,palettes,landmark,random} from './scenery.mjs';
 import {places,rescued} from './rules.mjs';
@@ -117,12 +118,12 @@ export class View {
   }
   load(mode,s,target=null){
     disposeModel(this.stage);this.stage=group(this.scene);
-    this.vault=null;this.dial=null;this.portals=[];this.mode=mode;this.data=s;this.actors=[];this.nodes=[];this.hero=null;this.pet=null;this.foe=null;
+    this.bondStage=null;this.vault=null;this.dial=null;this.portals=[];this.mode=mode;this.data=s;this.actors=[];this.nodes=[];this.hero=null;this.pet=null;this.foe=null;
     this.magic=null;this.mist=null;this.surge=null;this.marker=null;this.flash=null;this.walk=0;this.attack=null;this.healAt=null;
     const field=mode==='field',fight=mode==='battle',room=mode==='room',vault=mode==='vault';
     const i=(field||fight||vault)?Math.max(0,s.stage):0;
     this.scene.background=sky[i];this.scene.fog=new T.Fog(palettes[i][7],field?18:8.9,field?39:34);
-    const title=mode==='title',night=title||fight||vault;
+    const title=mode==='title',camp=mode==='bond',night=title||fight||vault||camp;
     this.ambient.color.set(night?'#a8c5ff':i===4?'#dadfff':'#e1f2ff');
     this.ambient.intensity=title?.65:fight?1.17:1.64;
     this.sun.color.set(title?'#ffc6a1':fight?'#ffd3ac':'#ffedbf');
@@ -134,6 +135,14 @@ export class View {
     const span=field?19:vault?10:7.38;
     Object.assign(this.sun.shadow.camera,{left:-span,right:span,bottom:-span,top:span,near:.5,far:65});
     this.sun.shadow.camera.updateProjectionMatrix();
+    if(camp){
+      this.ambient.color.set('#cedbff');this.ambient.intensity=1.56;
+      this.sun.color.set('#ffd4aa');this.sun.intensity=1.65;
+      this.rim.color.set('#6df3ff');this.rim.intensity=1.72;
+      this.scene.fog.color.set('#686795');
+      this.bondStage=new BondStage(this,target,s);
+      this.frame(0);return;
+    }
     if(!vault)scenery(this.stage,s,mode);
     if(!room)this.replaceHero(s.look);
     if(vault){
@@ -267,7 +276,9 @@ export class View {
     const a=cam.aspect,narrow=a<.99,field=mode==='field',fight=mode==='battle';
     const hero=this.hero?.root;
     let cast=0,retort=0,aimX=0,aimZ=0;
-    if(this.vault){
+    if(this.bondStage){
+      this.bondStage.frame(this,t,slow);
+    }else if(this.vault){
       this.vault.frame(this,t,slow);
     }else if(field){
       for(const dial of this.portals)dial.rotation.z=t*.49*slow;
@@ -372,7 +383,7 @@ export class View {
       this.magicLight.position.set(this.magic?.position.x||0,1.5,1.5);
     }
     this.hero?.update(t,this.walk,cast);
-    for(const [i,b] of this.actors.entries())b.update(t+i*.622,b===this.pet?this.walk:0,b===this.foe?retort:(b===this.pet&&fight&&this.attack?.kind==='bond')?cast:mode==='festival'?Math.max(0,Math.sin(t*3+i)):0);
+    if(!this.bondStage)for(const [i,b] of this.actors.entries())b.update(t+i*.622,b===this.pet?this.walk:0,b===this.foe?retort:(b===this.pet&&fight&&this.attack?.kind==='bond')?cast:mode==='festival'?Math.max(0,Math.sin(t*3+i)):0);
     if(this.flash){
       const f=(t-this.burstTime)/.7;
       if(f>1){disposeModel(this.flash);this.flash=null;}

@@ -1,4 +1,8 @@
 const glyphs={
+ pause:'<path d="M7 4v16m10-16v16" stroke-width="4"/>',
+ disc:'<ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-27 12 12)"/><ellipse cx="12" cy="12" rx="6" ry="2" transform="rotate(-27 12 12)"/><path d="M3 6h4M2 9h2"/>',
+ wind:'<path d="M3 7h9a2.5 2.5 0 1 0-2.5-2.5M2 12h18a2.4 2.4 0 1 0-2.4-2.4M5 17h9a2.6 2.6 0 1 1-2.6 2.6"/>',
+ moon:'<path d="M20 16A9 9 0 0 1 8 4a9 9 0 1 0 12 12Z" fill="#92e2ff"/>',
  ruin:'<path d="M3 21h18M5 21V9l7-6 7 6v12M8 21v-9l4-4 4 4v9" stroke="#ffd795"/><path d="m12 12 2 3-2 3-2-3z" fill="#74e1d8"/>',
  undo:'<path d="M9 4 3 10l6 6M3 10h10c7 0 8 3 8 10"/>',
  help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.1"/>',
@@ -52,7 +56,7 @@ export class Sound {
     });
   }
   music(){
-    if(!this.s.music||!this.s.sound||document.hidden)return;
+    if(this.listening||!this.s.music||!this.s.sound||document.hidden)return;
     const n=this.beat++%32;
     if(n%4===0){const root=[38,34,41,36,38,34,43,45][n/4];this.notes([root,root+7],.042,1.976,.38);}
     const mel=[62,0,69,0,65,64,0,62,60,0,65,0,67,0,0,0,62,0,69,72,70,0,69,0,67,0,65,0,64,0,61,0][n];

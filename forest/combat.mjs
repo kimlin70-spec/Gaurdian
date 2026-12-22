@@ -106,7 +106,7 @@ export function playTurn(b,move){
   if(move==='shield')charge=b.sigil===2?2:1;
   if(move==='heal'){b.used++;b.potions--;heal=Math.ceil(b.max*.45);}
   if(skill){
-    b.cooldown=4;
+    b.cooldown=b.bond===5?3:4;
     if(skill==='guard')pressure=2;
     if(skill==='cheer'){charge=2;heal=9+2*b.bond;}
     if(skill==='light'){charge=3;pressure=2;}

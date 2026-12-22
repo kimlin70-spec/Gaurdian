@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {
   fresh,restore,chapters,places,walkable,route,ready,finish,cleared,unlocked,
-  SAVE,LEGACY_SAVE,R2_SAVE,buy,friends
+  SAVE,LEGACY_SAVE,R2_SAVE,R3_SAVE,buy,friends
 } from '../forest/rules.mjs';
+import {personalities,playSession,discAim,tickPlay,beginPlay,signal,settle,pat,addTrust,logFor} from '../forest/bond.mjs';
 import {ruins,makeMap,startVault,solution,landing,backStep,claimVault,threat,vaultStep,vaultHint,neighbour} from '../forest/vaults.mjs';
 import {encounter,intent,playTurn,invoke,canInvoke,record,actions,usable,newRun,runBattle,advanceRun,campOptions,prepareNext} from '../forest/combat.mjs';
 import {rescue,blocked,canStep,step,undo,shortest,circuit,spin,flow,wireHint} from '../forest/contracts.mjs';
@@ -397,4 +398,100 @@ test('relic powers preserve the action for this turn, can be used once, and resp
   fire.hp=11;assert.ok(invoke(fire));assert.equal(fire.hp,1);assert.equal(fire.energy,6);
   const mirror=battle(5);playTurn(mirror,'bond');assert.equal(usable(mirror,'bond'),false);
   assert.ok(invoke(mirror));assert.ok(usable(mirror,'bond'));assert.equal(mirror.turn,1);
+});
+
+function advancePlay(b,until){
+  for(let j=0;j<2000;j++){
+    if(until())return;
+    tickPlay(b,.05);
+  }
+  assert.fail('stuck at '+b.phase);
+}
+function perfectPlay(id,kind,slow=false,seed=4){
+  const b=playSession(id,kind,seed,slow);
+  beginPlay(b);
+  for(let step=0;step<2400&&b.phase!=='done';step++){
+    if(b.phase==='aim'&&discAim(b).perfect)assert.ok(signal(b,0));
+    if(b.phase==='run')signal(b,b.gates[b.count].star);
+    if(b.phase==='answer')signal(b,b.tunes[b.round][b.writes.length]);
+    tickPlay(b,.05);
+  }
+  assert.equal(b.phase,'done');assert.equal(b.hits,kind?12:6);assert.equal(b.longest,b.hits);
+  return b;
+}
+test('all twelve companions can perfect all three games, on either speed',()=>{
+  assert.deepEqual(Object.keys(personalities).sort(),Object.keys(friends).sort());
+  for(const id of Object.keys(friends))for(const slow of [true,false]){
+    for(const k of [0,1,2])for(let j=0;j<7;j++)perfectPlay(id,k,slow,j*31);
+  }
+});
+test('bond gains follow the selected companion, include favorite bonus and settle once',()=>{
+  const s=fresh();finish(s,places(0)[0]);
+  const b=perfectPlay('rabbit',1);
+  assert.equal(settle(s,b).bonus,25);assert.equal(settle(s,b),null);
+  assert.equal(s.bonds.guide,1);assert.equal(s.companion,'guide');
+  assert.equal(s.bonds.rabbit,2);assert.equal(logFor(s,'rabbit').xp,25);
+  assert.equal(settle(s,perfectPlay('rabbit',0)).bonus,0);
+  assert.equal(settle(s,perfectPlay('cat',1)),null);
+  assert.equal(pat(s,'cat'),null);assert.equal(playSession('other',0,5),null);
+  assert.equal(pat(s,'rabbit').earned,10);assert.equal(pat(s,'rabbit').earned,0);
+  addTrust(s,'rabbit',500);assert.equal(s.bonds.rabbit,5);
+  assert.equal(settle(s,perfectPlay('rabbit',2)).earned,0);
+  assert.deepEqual(logFor(s,'rabbit').best,[6,12,12]);assert.equal(s.stars,12);
+  assert.deepEqual(restore(JSON.stringify(s)),s);
+});
+test('paused or unfinished games award nothing. A miss does not reduce trust',()=>{
+  const s=fresh(),b=playSession('guide',0,51);
+  beginPlay(b);assert.equal(signal(b,0),true);assert.equal(signal(b,0),false);
+  b.paused=true;const initial=structuredClone(b);tickPlay(b,10);
+  assert.equal(signal(b,0),false);assert.deepEqual(b,initial);assert.equal(settle(s,b),null);
+  b.paused=false;
+  advancePlay(b,()=>b.phase==='aim');
+  assert.equal(b.hits,0);assert.equal(b.count,1);
+  for(let i=1;i<6;i++){
+    advancePlay(b,()=>b.phase==='aim'&&discAim(b).catchable===(i<3));
+    signal(b,0);
+  }
+  advancePlay(b,()=>b.phase==='done');
+  assert.equal(settle(s,b).earned,55);assert.equal(logFor(s,'guide').xp,55);
+  assert.equal(s.bonds.guide,1);assert.equal(s.stars,0);
+});
+test('echo admits input only during answers and replay cannot duplicate notes',()=>{
+  const b=playSession('guide',2,5);beginPlay(b);assert.equal(signal(b,1),false);
+  advancePlay(b,()=>b.phase==='answer');
+  assert.ok(signal(b,3));assert.equal(b.phase,'listen');
+  advancePlay(b,()=>b.phase==='answer');
+  assert.ok(signal(b,b.tunes[0][0]));assert.equal(signal(b,3),false);
+  assert.equal(b.count,1);assert.equal(b.hits,1);
+  assert.equal(signal(b,-1),false);assert.equal(signal(b,7),false);
+});
+test('running lanes stay reachable and a thorn only briefly locks switching',()=>{
+  const b=playSession('guide',1,717);
+  beginPlay(b);assert.equal(signal(b,33),false);
+  for(const [i,g] of b.gates.entries()){
+    assert.notEqual(g.star,g.thorn);
+    if(i)assert.ok(Math.abs(b.gates[i-1].star-g.star)<=1);
+  }
+  signal(b,b.gates[0].thorn);
+  advancePlay(b,()=>b.count===1);assert.equal(b.hits,0);assert.equal(signal(b,1),false);
+  advancePlay(b,()=>!b.stun);assert.ok(signal(b,b.gates[1].star));
+  advancePlay(b,()=>b.count===2);assert.equal(b.hits,1);
+});
+test('v4 reads v3 without losing ranks or relics and validates individual game records',()=>{
+  const s=fresh();s.bonds.guide=4;s.relic=1;s.vaultBest[0]=21;s.crowns=1;
+  const {playbook,...old}=s;old.version=3;
+  assert.equal(new Set([SAVE,R3_SAVE,R2_SAVE,LEGACY_SAVE]).size,4);
+  assert.deepEqual(restore(JSON.stringify(old)),s);assert.equal(old.version,3);
+  const guide=logFor(s,'guide');
+  for(const bad of [null,[],{cat:guide},{guide:{...guide,xp:100}},{guide:{...guide,patted:5}},{guide:{...guide,best:[7,12,12]}}]){
+    assert.equal(restore(JSON.stringify({...s,playbook:bad})),null);
+  }
+});
+test('level five shortens the companion cooldown by one turn',()=>{
+  for(const lv of [4,5]){
+    const s=fresh();s.bonds.guide=lv;const b=encounter(s,true);
+    playTurn(b,'bond');assert.equal(b.cooldown,lv===5?3:4);
+    for(let j=0;j<3;j++)playTurn(b,'shield');
+    assert.equal(usable(b,'bond'),lv===5);
+  }
 });

@@ -1,8 +1,10 @@
 import {View} from './view.mjs';
+import {bondUI} from './bond-ui.mjs';
+import {personalities,games,logFor,pat,addTrust} from './bond.mjs';
 import {ic,button as btn,round,nameOf,Sound} from './ui.mjs';
 import {skinColors,hairColors,dressColors} from './models.mjs';
 import {trails} from './scenery.mjs';
-import {SAVE,R2_SAVE,LEGACY_SAVE,chapters,friends,powers,fresh,restore,cleared,unlocked,walkable,route,finish,buy,ready,taskCount,places} from './rules.mjs';
+import {SAVE,R3_SAVE,R2_SAVE,LEGACY_SAVE,chapters,friends,powers,fresh,restore,cleared,unlocked,walkable,route,finish,buy,ready,taskCount,places} from './rules.mjs';
 import {expedition} from './expedition.mjs';
 import {ruins} from './vaults.mjs';
 import {relics,canInvoke,invoke,encounter,intent,playTurn,record,skillInfo,usable,actions,sigils,perks,traits,difficulties,chestCount,boons,newRun,runBattle,advanceRun,campOptions,prepareNext} from './combat.mjs';
@@ -20,8 +22,8 @@ try{
 }catch{}
 function storePrefs(){try{localStorage.setItem(PREFS,JSON.stringify(settings));}catch{}}
 const sound=new Sound(settings);
-const prior=restore(read(SAVE))||restore(read(R2_SAVE))||restore(read(LEGACY_SAVE));
-let pendingRestore=null,vault,view,state=prior||fresh(),active=!!prior,mode='',closing=null;
+const prior=restore(read(SAVE))||restore(read(R3_SAVE))||restore(read(R2_SAVE))||restore(read(LEGACY_SAVE));
+let pendingRestore=null,vault,lake,view,state=prior||fresh(),active=!!prior,mode='',closing=null;
 let fightTier=1,lastResult=null,bonusRound=0,loadoutBack='close',run=null;
 let toastTimer,positionTimer=0,pending=null,path=[],selected=null,keys=new Set(),touch=null,axis=null;
 let outfit,firstDress,battle,opponent,busy=false,mini=null,after=null;
@@ -67,10 +69,10 @@ function title(){
 function titleUI(){
   hud.innerHTML=`<div class="safe"><div class="topright">${round('toggle:sound',settings.sound?'sound':'mute','소리')}${round('options','gear','설정')}</div>
     <div class="opening"><div class="crest">${ic('leaf')}</div>
-    <div class="kicker">FOREST GUARDIAN</div><h1>숲의 수호자</h1><p class="subtitle">잊힌 유적</p>
+    <div class="kicker">FOREST GUARDIAN</div><h1>숲의 수호자</h1><p class="subtitle">별빛 호숫가</p>
     ${btn('start',(active?'이어서 플레이':'여정 시작')+ic('right'),'btn gold start')}
     ${active?btn('new','새 여정','textlink'):''}</div>
-    <div class="edition">FOREST GUARDIAN &nbsp; / &nbsp; R3</div></div>`;
+    <div class="edition">FOREST GUARDIAN &nbsp; / &nbsp; R4</div></div>`;
 }
 function choices(key,labels,selected){
   return `<div class="segments">${labels.map((v,k)=>btn(key+':'+k,v,k===selected?'chosen':'')).join('')}</div>`;
@@ -91,7 +93,7 @@ function saves(){
     <p class="note">${active?saveTitle()+' · 수호자 '+state.progress.filter(x=>x&8).length+'/5 · 유적 '+state.vaultBest.filter(Boolean).length+'/5':'저장된 여정 없음'}</p>
     <div class="actions">${btn('backup','백업 저장','btn green',!active)+btn('selectFile','백업 불러오기','btn gold')}</div>
     <input id="restoreFile" type="file" accept=".json,application/json" hidden>
-    <p class="note">이 기기의 기록만 사용합니다. 진행 중인 전투와 유적은 저장되지 않습니다.</p>`,'options');
+    <p class="note">이 기기의 기록만 사용합니다. 진행 중인 전투와 유적, 놀이는 저장되지 않습니다.</p>`,'options');
   const picker=$('#restoreFile');
   picker.addEventListener('change',async()=>{
     const file=picker.files?.[0];if(!file)return;
@@ -101,7 +103,7 @@ function saves(){
     if(!candidate){picker.value='';toast('올바른 숲의 수호자 기록 파일을 선택하세요.');return;}
     pendingRestore=candidate;
     pop('이 기록을 불러올까요?',`<p>${nameOf(candidate,chapters)} · 동료 ${Object.keys(candidate.bonds).length}명 · 유적 ${candidate.vaultBest.filter(Boolean).length}/5</p>
-      <p class="note">${active?'현재 R3 기록이 이 파일의 내용으로 교체됩니다.':'불러오면 이 브라우저에 진행 상황이 저장됩니다.'}</p>
+      <p class="note">${active?'현재 R4 기록이 이 파일의 내용으로 교체됩니다.':'불러오면 이 브라우저에 진행 상황이 저장됩니다.'}</p>
       <div class="actions">${btn('records','취소')+btn('restore','불러오기','btn gold')}</div>`,'records');
   });
 }
@@ -109,7 +111,7 @@ function backup(){
   if(!active)return;
   const url=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;
-  a.download='Forest_Guardian_R3_'+new Date().toISOString().slice(0,19).replace(/[-:]/g,'')+'.json';
+  a.download='Forest_Guardian_R4_'+new Date().toISOString().slice(0,19).replace(/[-:]/g,'')+'.json';
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
 function dressing(first){
@@ -280,17 +282,20 @@ function shop(back='close'){
 }
 function party(id=state.companion,back='close'){
   const {bonds}=state,level=bonds[id],power=powers[friends[id][1]];
+  const favorite=games[personalities[id][0]].name;
   pop('동료 편성',`<div class="collection">${Object.keys(friends).map(k=>btn('friend:'+k,
     (bonds[k]?friends[k][0]:'?')+(k===state.companion?' '+ic('check'):''),'friend '+(k===id?'chosen':''),!bonds[k])).join('')}</div>
-    <div class="petinfo"><h3>${friends[id][0]} ${' · 유대 '+level+'/5'}</h3>
-    <b>${power[0]}</b> <span>${power[1]}</span></div>
-    <div class="actions">${btn('play:'+id,'유대 훈련','btn',level>=5)+btn('take:'+id,id===state.companion?'동행 중':'동료 선택','btn green',id===state.companion)}</div>`,back);
+    <div class="petinfo"><h3>${friends[id][0]} · 친밀도 ${level}/5</h3>
+    <b>${power[0]}</b> <span>${power[1]}</span>
+    <p class="friend-note">${ic('heart')} ${favorite} 선호　·　${level===5?'동료 기술 대기 3턴':'다음 단계 '+logFor(state,id).xp+'/100'}</p></div>
+    ${btn('lake:'+id,ic('paw')+'함께 놀기'+ic('right'),'btn gold lake-entry')}
+    <div class="actions party-other">${btn('play:'+id,'회로 훈련','pill',level>=5)+btn('take:'+id,id===state.companion?'동행 중':'동료 선택','pill green',id===state.companion)}</div>`,back);
 }
 function room(){
   setMode('room');
   if(state.bonds.milkku)view.healAt=view.t-.7;
   hud.innerHTML=`<div class="safe"><div class="topleft">${btn('village',ic('left')+'마을로','pill')}</div>
-    <div class="roomaction">${btn(state.bonds.milkku?'cuddle':'bed',state.bonds.milkku?'밀꾸 쓰다듬기':'침대 밑 살펴보기','btn gold')}</div></div>`;
+    <div class="roomaction actions">${state.bonds.milkku?btn('lake:milkku','함께 놀기','btn green'):''}${btn(state.bonds.milkku?'cuddle':'bed',state.bonds.milkku?'밀꾸 쓰다듬기':'침대 밑 살펴보기','btn gold')}</div></div>`;
 }
 
 function interact(n){
@@ -371,7 +376,7 @@ function wire(mask){
 function drawPuzzle(){
   const {type,board:m,n,id,hint}=mini;
   const rescueMode=type==='hurt',connect=rescueMode?null:flow(m);
-  const title=rescueMode?n.name+' 구조':type==='play'?friends[id][0]+' · 유대 훈련':type==='wish'?'분수 회로':'기억의 제단';
+  const title=rescueMode?n.name+' 구조':type==='play'?friends[id][0]+' · 회로 훈련':type==='wish'?'분수 회로':'기억의 제단';
   const body=Array.from(m.cells,(cell,k)=>{
     const classes=['cell'];
     let label='',accessible='',disabled=false;
@@ -418,8 +423,8 @@ function solveStep(k){
   hide();
   if(n){reward(n);return;}
   if(type==='play'){
-    state.bonds[id]=Math.min(5,state.bonds[id]+1);
-    save();party(id,back);toast('유대 등급 +1');
+    addTrust(state,id,100);
+    save();party(id,back);toast('친밀도 한 단계 상승');
   }else{
     state.stars+=5;save();fieldUI();view.burst(0,2,-2);toast('회로 복구 · '+ic('star')+' +5');
   }
@@ -456,7 +461,7 @@ function manual(){
   pop('전투 수첩',`<div class="manual"><p><b>집중</b>　일격 +2, 방어 +1. 최대 6을 저장한다. 파쇄는 2, 성운참은 4를 쓴다.</p>
     <p><b>균형 붕괴</b>　균형을 0으로 만들면 그 턴의 공격을 끊고 다음 턴에 1.85배 피해를 줄 수 있다. 빈틈을 보인 적도 다음 턴에 노출된다.</p>
     <p><b>반격</b>　강공을 방어하면 피해를 막고 반격하며 균형을 2 깎는다. 중독과 화상 피해는 회복약으로 제거한다.</p>
-    <p><b>동료</b>　${powers[friends[state.companion][1]][1]} 사용 후 네 턴 동안 재사용할 수 없다. 유대 등급은 합동 피해를 높인다.</p>
+    <p><b>동료</b>　${powers[friends[state.companion][1]][1]} 친밀도가 높을수록 합동 피해가 증가한다. 현재 기술 대기 시간은 ${state.bonds[state.companion]===5?3:4}턴이다.</p>
     <p><b>유물</b>　${state.relic?relics[state.relic].join(' · '):'유적에서 유물을 획득한 뒤 전투 준비에서 장착할 수 있다.'} 전투마다 한 번, 턴 소모 없이 발동한다.</p>
     <p><b>기록</b>　짧은 턴 수와 높은 잔여 체력이 유리하다. 물약은 개당 50점 감점.</p>
     <p><b>수호자전</b>　안개가 절반 이하가 되면 2페이즈 패턴이 시작된다. 전환 직전에는 안개가 30% 아래로 내려가지 않는다. 다음 행동 예고는 페이즈가 바뀌면 갱신된다.</p>
@@ -572,6 +577,9 @@ function act(move){
 }
 function action(text){
   const [cmd,arg,sub]=text.split(':'),i=Number(arg);
+  if(cmd.startsWith('lake')){
+    lake.command(cmd,arg,mode==='room'?'room':closing||'close');return;
+  }
   if(cmd!=='cell'&&cmd!=='turn'&&cmd!=='step')sound.notes([75],.039,.104);
   switch(cmd){
     case 'enter':case 'step':case 'prev':case 'via':case 'resetVault':case 'vaultHelp':
@@ -636,7 +644,10 @@ function action(text){
         view.healAt=view.t;view.burst(0,1,.9);sound.notes([72,79,84]);
         speech('밀꾸 합류','침대 밑에 숨어 있던 밀꾸가 먼저 현관으로 달려간다. 유대기 응원은 체력과 집중을 회복하고 적의 공격을 막는다.',()=>room(),'동행');
       }break;
-    case 'cuddle':view.burst(0,1,1.19);sound.notes([76,79]);toast('밀꾸가 꼬리를 흔든다.');break;
+    case 'cuddle':{
+      const r=pat(state,'milkku');if(r?.earned)save();
+      view.burst(0,1,1.19);sound.notes([76,79]);toast(personalities.milkku[1]+(r?.earned?'　친밀도 +10':''));break;
+    }
     case 'cell': solveStep(i);break;
     case 'undo': undo(mini.board);mini.hint=-1;drawPuzzle();break;
     case 'hint': puzzleHint();break;
@@ -670,6 +681,9 @@ document.addEventListener('click',e=>{
   if(!el||el.disabled||(overlay.childElementCount&&!overlay.contains(el)))return;
   action(el.dataset.do);
 });
+for(const type of ['pointerdown','pointerup','pointercancel'])canvas.addEventListener(type,e=>{
+  if(mode==='bond')lake.pointer(e);
+});
 canvas.addEventListener('pointerdown',e=>{
   if(!['field','vault'].includes(mode)||overlay.childElementCount||!e.isPrimary)return;
   stop();touch={x:e.clientX,y:e.clientY,id:e.pointerId};canvas.setPointerCapture(e.pointerId);
@@ -702,6 +716,7 @@ canvas.addEventListener('pointerup',e=>{
 canvas.addEventListener('pointercancel',stop);
 window.addEventListener('keydown',e=>{
   sound.unlock();
+  if(mode==='bond'&&!overlay.childElementCount){lake.key(e);return;}
   if(e.key==='Escape'){
     if(closing)action(closing);
     else if(!overlay.childElementCount){
@@ -733,7 +748,8 @@ window.addEventListener('keydown',e=>{
   }
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
-window.addEventListener('blur',()=>{stop();if(mode==='field')save();});
+window.addEventListener('blur',()=>{stop();if(mode==='field')save();if(mode==='bond')lake.pause();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='bond')lake.pause();});
 window.addEventListener('pagehide',()=>{if(mode==='field')save();});
 window.addEventListener('resize',()=>{view?.resize();if(mode==='vault')vault.project();});
 let previous=0;
@@ -742,6 +758,7 @@ function loop(now){
   if(dt>=(settings.low?1/31:1/61)){
     previous=now;
     if(mode==='field'&&!overlay.childElementCount)movement(dt);
+    if(mode==='bond')lake.tick(dt);
     view.frame(dt);
     if(mode==='field')project();
 
@@ -756,6 +773,7 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(mode==='fie
 canvas.addEventListener('webglcontextrestored',()=>location.reload());
 try{
   view=new View(canvas,settings);
+  lake=bondUI({view,hud,overlay,pop,hide,sound,save,toast,setMode,field,room,party,state:()=>state});
   vault=expedition({view,hud,targets,sound,pop,toast,save,field,setMode,state:()=>state});
   title();$('#loading').hidden=true;requestAnimationFrame(loop);
 }catch(error){failure();console.error(error);}

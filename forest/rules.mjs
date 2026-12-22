@@ -1,8 +1,10 @@
 /** Adventure state, map geometry, progression and pathfinding. */
+import {validPlaybook} from './bond.mjs';
 import {ruins} from './vaults.mjs';
 export const LEGACY_SAVE='forest_guardian_3d_v1';
 export const R2_SAVE='forest_guardian_3d_v2';
-export const SAVE='forest_guardian_3d_v3';
+export const R3_SAVE='forest_guardian_3d_v3';
+export const SAVE='forest_guardian_3d_v4';
 export const taskCount=mask=>Number(!!(mask&1))+Number(!!(mask&2))+Number(!!(mask&4));
 export const friends = {
   guide:['반디','light'], rabbit:['토끼','heal'], deer:['사슴','guard'],
@@ -40,7 +42,7 @@ export const chapters = [
    clue:'이제 빛을 어디로 보낼지 선택해.', bridge:0, points:[[-6,4],[7,-6],[-7,-6],[0,-11],[8,3],[-10,-10]]}
 ];
 export function fresh() {
-  return {version:3, vaultBest:chapters.map(()=>0), crowns:0, relic:0, sigil:0, records:{}, bestRun:0, endings:0, stage:0, position:[0,9], progress:chapters.map(()=>0), stars:0, wand:0,
+  return {version:4, playbook:{}, vaultBest:chapters.map(()=>0), crowns:0, relic:0, sigil:0, records:{}, bestRun:0, endings:0, stage:0, position:[0,9], progress:chapters.map(()=>0), stars:0, wand:0,
     coat:0, look:[0,1,1,1,3], companion:'guide', bonds:{guide:1}, garden:0, greeted:0, intro:false};
 }
 export const cleared = (s,i=s.stage)=>i>=0 && !!(s.progress[i]&8);
@@ -49,7 +51,7 @@ export function restore(raw) {
   try {
     const s=JSON.parse(raw);
     const ints=(a,n,max)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isInteger(x)&&x>=0&&x<=max);
-    if(![1,2,3].includes(s?.version) || !ints(s.progress,5,63) || !ints(s.look,5,3) ||
+    if(![1,2,3,4].includes(s?.version) || !ints(s.progress,5,63) || !ints(s.look,5,3) ||
        !ints([s.wand,s.coat,s.garden],3,3) || !ints([s.stars,s.greeted],2,100000) ||
        !Number.isInteger(s.stage) || !unlocked(s,s.stage) || typeof s.companion!=='string' || !Object.hasOwn(friends,s.companion) ||
        !s.bonds?.guide || !s.bonds[s.companion] ||
@@ -61,6 +63,8 @@ export function restore(raw) {
     }
     if(s.version===1)Object.assign(s,{version:2,sigil:0,records:{},endings:0});
     if(s.version===2)Object.assign(s,{version:3,vaultBest:chapters.map(()=>0),crowns:0,relic:0});
+    if(s.version===3)Object.assign(s,{version:4,playbook:{}});
+    if(!validPlaybook(s))return null;
     if(!ints(s.vaultBest,5,100)||!ints([s.crowns],1,31)||!ints([s.relic],1,5)||
        (s.relic&&!s.vaultBest[s.relic-1])||s.vaultBest.some((turns,i)=>(turns&&!unlocked(s,i))||(!turns&&(s.crowns&(1<<i)))))return null;
     s.bestRun??=0;

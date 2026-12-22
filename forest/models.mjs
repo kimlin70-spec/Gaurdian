@@ -163,7 +163,7 @@ function staff(arm,relic,trim){
   }
   gem(wand,light,0,.891,0,relic===3?.067:.094,relic===2?.12:relic===4?.249:.175);
 }
-export function heroine(parent,look,relic=0){
+export function heroine(parent,look,relic=0,emptyHand=false){
   const root=group(parent),body=group(root),suit=group(body),head=group(body,0,1.689,0);
   head.scale.set(.508,.542,.526);
   const [skin,hair,dress]=[skinColors[look[0]],hairColors[look[1]],dressColors[look[2]]];
@@ -191,7 +191,7 @@ export function heroine(parent,look,relic=0){
     oval(arm,skin,0,-.48,0,.122,.132,.114);
     arm.rotation.z=sign*.24;
   }
-  staff(arms[1],relic,gold);
+  if(!emptyHand)staff(arms[1],relic,gold);
   tube(suit,'#20293c',0,1.05,0,.296,.24,.45);
   tube(suit,'#172336',0,.698,0,.31,.437,.29,22);
   tube(suit,dress,0,.781,0,.273,.459,.311,22);
